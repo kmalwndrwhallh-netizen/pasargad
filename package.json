@@ -1,0 +1,21 @@
+{
+  "name": "pasarguard-cloudflare",
+  "version": "2.0.0",
+  "private": true,
+  "description": "PasarGuard Edge Management Panel on Cloudflare Workers & Pages — VLESS & Trojan over WebSocket with 0-RTT Early Data, Offline QR Codes, and Bilingual (EN/FA) Dashboard.",
+  "scripts": {
+    "dev": "npx wrangler dev _worker.js",
+    "deploy": "npx wrangler deploy",
+    "tail": "npx wrangler tail"
+  },
+  "keywords": [
+    "pasarguard",
+    "cloudflare-workers",
+    "vless",
+    "trojan",
+    "websocket",
+    "0-rtt",
+    "proxy-panel"
+  ],
+  "license": "MIT"
+}
