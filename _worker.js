@@ -1447,6 +1447,12 @@ async function handleApi({ request, env, ctx, url, state, store, session, origin
 import { connect } from "cloudflare:sockets";
 var textDecoder = new TextDecoder();
 var textEncoder = new TextEncoder();
+var DEFAULT_PROXY_IPS = [
+  "proxyip.fxxk.dedyn.io:443",
+  "cdn-all.xn--b6gac.eu.org:443",
+  "proxyip.us.fxxk.dedyn.io:443",
+  "proxyip.sg.fxxk.dedyn.io:443"
+];
 function closeSocket(socket, code = 1e3, reason = "") {
   try {
     socket.close(code, reason);
@@ -1498,35 +1504,49 @@ async function parseAddress(data, offset) {
 async function resolveUser(state, matcher) {
   return state.users.find(matcher);
 }
-async function openUpstreamSocket(remoteHost, remotePort, initialData, settings) {
-  try {
-    const s = connect({ hostname: remoteHost, port: remotePort });
-    if (s.opened) await s.opened;
-    const w = s.writable.getWriter();
-    if (initialData && initialData.byteLength) await w.write(initialData);
-    return { socket: s, writer: w };
-  } catch (directError) {
-    const rawList = String(settings.proxyIp || "proxyip.fxxk.dedyn.io:443,cdn-all.xn--b6gac.eu.org:443")
-      .split(",")
-      .map((x) => x.trim())
-      .filter(Boolean);
-    if (!rawList.length) throw directError;
-    let lastErr = directError;
-    for (const candidate of rawList) {
-      try {
-        const [proxyHost, proxyPortRaw] = candidate.split(":");
-        const proxyPort = Number(proxyPortRaw) || 443;
-        const s = connect({ hostname: proxyHost, port: proxyPort });
-        if (s.opened) await s.opened;
-        const w = s.writable.getWriter();
-        if (initialData && initialData.byteLength) await w.write(initialData);
-        return { socket: s, writer: w };
-      } catch (err) {
-        lastErr = err;
-      }
-    }
-    throw lastErr;
+async function tryConnectTarget(targetHost, targetPort, initialData, timeoutMs = 4500) {
+  const s = connect({ hostname: targetHost, port: targetPort });
+  if (s.opened) {
+    await Promise.race([
+      s.opened,
+      new Promise((_, reject) => setTimeout(() => reject(new Error("connect timeout")), timeoutMs))
+    ]);
   }
+  const w = s.writable.getWriter();
+  if (initialData && initialData.byteLength) {
+    await Promise.race([
+      w.write(initialData),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("initial write timeout")), timeoutMs))
+    ]);
+  }
+  return { socket: s, writer: w };
+}
+async function openUpstreamSocket(remoteHost, remotePort, initialData, settings) {
+  const configured = String(settings && settings.proxyIp || "")
+    .split(",")
+    .map((x) => x.trim())
+    .filter(Boolean);
+  const candidates = [...configured, ...DEFAULT_PROXY_IPS];
+  let lastErr = null;
+  // First try direct connection to target
+  try {
+    return await tryConnectTarget(remoteHost, remotePort, initialData, 3500);
+  } catch (directError) {
+    lastErr = directError;
+  }
+  // Fallback through ProxyIP candidates (routing through candidate host:port)
+  for (const candidate of candidates) {
+    try {
+      const idx = candidate.lastIndexOf(":");
+      const proxyHost = idx > 0 ? candidate.slice(0, idx) : candidate;
+      const proxyPort = idx > 0 ? (Number(candidate.slice(idx + 1)) || 443) : 443;
+      if (!proxyHost) continue;
+      return await tryConnectTarget(proxyHost, remotePort || proxyPort, initialData, 4500);
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr || new Error("All upstream routes failed");
 }
 async function relay({ remoteHost, remotePort, initialData, settings, server, sessionState, onTraffic }) {
   const { socket, writer } = await openUpstreamSocket(remoteHost, remotePort, initialData, settings);
