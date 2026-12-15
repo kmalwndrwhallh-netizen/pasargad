@@ -459,7 +459,7 @@ async function createInitialState(env = {}, activeHost = "") {
       subPath: "sub",
       subDomain: "",
       defaultProtocol: "vless",
-      proxyIp: "proxyip.fxxk.dedyn.io:443",
+      proxyIp: "proxyip.fxxk.dedyn.io:443,cdn-all.xn--b6gac.eu.org:443",
       language: "en",
       theme: "dark",
       channelHandle: "@tuunnel_net",
@@ -520,17 +520,14 @@ var Store = class {
       }
     }
     if (env.KV && typeof env.KV.get === "function") {
-      const val = await env.KV.get(KEY);
-      if (val) return parseState(val);
+      return parseState(await env.KV.get(KEY));
     }
     if (env.PG_STORE_DATA) return parseState(env.PG_STORE_DATA);
-    if (globalThis.__PG_MEMORY__) return parseState(globalThis.__PG_MEMORY__);
     return null;
   }
   async writeRaw(state) {
     const env = this.env;
     const payload = JSON.stringify(state);
-    globalThis.__PG_MEMORY__ = payload;
     if (env.PG_STORE && typeof env.PG_STORE.write === "function") {
       await env.PG_STORE.write(KEY, payload);
       return;
@@ -546,6 +543,7 @@ var Store = class {
       await env.KV.put(KEY, payload);
       return;
     }
+    globalThis.__PG_MEMORY__ = payload;
   }
   async get(activeHost = "") {
     const cache = cacheRoot();
@@ -2672,7 +2670,7 @@ const QR = (() => {
       const [, b1, d1, b2, d2] = SPEC[v];
       if (bytes.length + (v < 10 ? 2 : 3) <= b1 * d1 + b2 * d2) { ver = v; break; }
     }
-    if (!ver) return "<div style='color:#9b9ba3;font-size:12px'>URI too long for QR</div>";
+    if (!ver) return "<div style=\x27color:#9b9ba3;font-size:12px\x27>URI too long for QR</div>";
     const [ecLen, b1, d1, b2, d2, align] = SPEC[ver];
     const totalData = b1 * d1 + b2 * d2;
     const bits = [];
@@ -2744,7 +2742,7 @@ const QR = (() => {
     const q = 3, dim = n + q * 2;
     let rects = "";
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (grid[r][c] === 1) rects += "M" + (c + q) + "," + (r + q) + "h1v1h-1z";
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${dim} ${dim}" width="${sizePx}" height="${sizePx}" style="background:#ffffff;border-radius:14px;display:block;margin:0 auto"><rect width="${dim}" height="${dim}" fill="#ffffff"/><path d="${rects}" fill="#09090b"/></svg>`;
+    return "\\x60<svg xmlns=\x27http://www.w3.org/2000/svg\x27 viewBox=\x270 0 \x24{dim} \x24{dim}\x27 width=\x27\x24{sizePx}\x27 height=\x27\x24{sizePx}\x27 style=\x27background:#ffffff;border-radius:14px;display:block;margin:0 auto\x27><rect width=\x27\x24{dim}\x27 height=\x27\x24{dim}\x27 fill=\x27#ffffff\x27/><path d=\x27\x24{rects}\x27 fill=\x27#09090b\x27/></svg>\\x60";
   }
   return { toSvg };
 })();
@@ -3033,8 +3031,8 @@ var app_client_default = [
   "    for (let i = 0; i < 7; i++) set(n - 7 + i, 8, (fb >> (14 - i)) & 1);",
   "    const q = 3, dim = n + q * 2;",
   "    let rects = \"\";",
-  "    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (grid[r][c] === 1) rects += "M" + (c + q) + "," + (r + q) + "h1v1h-1z";",
-  "    return `<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 ${dim} ${dim}\" width=\"${sizePx}\" height=\"${sizePx}\" style=\"background:#ffffff;border-radius:14px;display:block;margin:0 auto\"><rect width=\"${dim}\" height=\"${dim}\" fill=\"#ffffff\"/><path d=\"${rects}\" fill=\"#09090b\"/></svg>`;",
+  "    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (grid[r][c] === 1) rects += \"M\" + (c + q) + \",\" + (r + q) + \"h1v1h-1z\";",
+  "    return \"\\`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${dim} ${dim}' width='${sizePx}' height='${sizePx}' style='background:#ffffff;border-radius:14px;display:block;margin:0 auto'><rect width='${dim}' height='${dim}' fill='#ffffff'/><path d='${rects}' fill='#09090b'/></svg>\\`\";",
   "  }",
   "  return { toSvg };",
   "})();",
