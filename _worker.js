@@ -332,8 +332,25 @@ async function createInitialState(env = {}, activeHost = "") {
   ];
   const hosts = [
     {
+      id: "host-unlimited-vless-root",
+      remark: "Unlimited Fast VLESS (WS + TLS + 0-RTT)",
+      address: host,
+      port: 443,
+      sni: host,
+      hostHeader: host,
+      path: "/?ed=2048",
+      protocol: "vless",
+      security: "tls",
+      alpn: "h2,http/1.1",
+      fingerprint: "chrome",
+      fragment: "PasarGuard Unlimited",
+      groupId: "standard",
+      isDisabled: false,
+      sort: 0
+    },
+    {
       id: "host-fast-vless",
-      remark: "Fast VLESS (WS + TLS + 0-RTT)",
+      remark: "Fast VLESS 0-RTT (/vless-ws)",
       address: host,
       port: 443,
       sni: host,
@@ -342,11 +359,11 @@ async function createInitialState(env = {}, activeHost = "") {
       protocol: "vless",
       security: "tls",
       alpn: "h2,http/1.1",
-      fingerprint: "chrome",
+      fingerprint: "randomized",
       fragment: "PasarGuard Fast",
       groupId: "standard",
       isDisabled: false,
-      sort: 0
+      sort: 1
     },
     {
       id: "host-fast-cdn",
@@ -355,15 +372,15 @@ async function createInitialState(env = {}, activeHost = "") {
       port: 443,
       sni: host,
       hostHeader: host,
-      path: "/vless-ws?ed=2560",
+      path: "/?ed=2048",
       protocol: "vless",
       security: "tls",
       alpn: "h2,http/1.1",
-      fingerprint: "randomized",
+      fingerprint: "chrome",
       fragment: "PasarGuard CDN",
       groupId: "standard",
       isDisabled: false,
-      sort: 1
+      sort: 2
     },
     {
       id: "host-fast-trojan",
@@ -380,7 +397,7 @@ async function createInitialState(env = {}, activeHost = "") {
       fragment: "PasarGuard Trojan",
       groupId: "standard",
       isDisabled: false,
-      sort: 2
+      sort: 3
     }
   ];
   const nodes = [
@@ -486,7 +503,7 @@ async function createInitialState(env = {}, activeHost = "") {
 var KEY = "pasarguard:state";
 var TTL = 86400000;
 function cacheRoot() {
-  if (!globalThis.__PG_CACHE__) globalThis.__PG_CACHE__ = { state: null, at: 0, dirty: false, saving: null };
+  if (!globalThis.__PG_CACHE__) globalThis.__PG_CACHE__ = { state: null, at: 0, raw: null };
   return globalThis.__PG_CACHE__;
 }
 function parseState(raw) {
@@ -504,51 +521,104 @@ var Store = class {
   }
   async readRaw() {
     const env = this.env;
+    const cache = cacheRoot();
     if (env.PG_STORE && typeof env.PG_STORE.read === "function") {
-      return parseState(await env.PG_STORE.read(KEY));
+      try {
+        const val = await env.PG_STORE.read(KEY);
+        const parsed = parseState(val);
+        if (parsed) {
+          cache.raw = JSON.stringify(parsed);
+          return parsed;
+        }
+      } catch {
+      }
     }
     if (env.DB && typeof env.DB.prepare === "function") {
       try {
         const row = await env.DB.prepare("SELECT value FROM kv_store WHERE key = ?").bind(KEY).first();
-        return parseState(row && row.value);
+        const parsed = parseState(row && row.value);
+        if (parsed) {
+          cache.raw = JSON.stringify(parsed);
+          return parsed;
+        }
       } catch (e) {
         if (String(e && e.message).includes("no such table")) {
-          await env.DB.prepare("CREATE TABLE IF NOT EXISTS kv_store (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT)").run();
-          return null;
+          try {
+            await env.DB.prepare("CREATE TABLE IF NOT EXISTS kv_store (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT)").run();
+          } catch {
+          }
         }
-        throw e;
       }
     }
     if (env.KV && typeof env.KV.get === "function") {
-      return parseState(await env.KV.get(KEY));
+      try {
+        const val = await env.KV.get(KEY);
+        const parsed = parseState(val);
+        if (parsed) {
+          cache.raw = JSON.stringify(parsed);
+          return parsed;
+        }
+      } catch {
+      }
+    }
+    if (cache.raw) {
+      const parsed = parseState(cache.raw);
+      if (parsed) return parsed;
+    }
+    if (globalThis.__PG_MEMORY__) {
+      const parsed = parseState(globalThis.__PG_MEMORY__);
+      if (parsed) return parsed;
     }
     if (env.PG_STORE_DATA) return parseState(env.PG_STORE_DATA);
     return null;
   }
   async writeRaw(state) {
     const env = this.env;
+    const cache = cacheRoot();
     const payload = JSON.stringify(state);
+    cache.raw = payload;
+    globalThis.__PG_MEMORY__ = payload;
     if (env.PG_STORE && typeof env.PG_STORE.write === "function") {
-      await env.PG_STORE.write(KEY, payload);
-      return;
+      try {
+        await env.PG_STORE.write(KEY, payload);
+      } catch {
+      }
     }
     if (env.DB && typeof env.DB.prepare === "function") {
-      await env.DB.prepare("CREATE TABLE IF NOT EXISTS kv_store (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT)").run();
-      await env.DB.prepare(
-        "INSERT INTO kv_store (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at"
-      ).bind(KEY, payload, Math.floor(Date.now() / 1e3)).run();
-      return;
+      try {
+        await env.DB.prepare("CREATE TABLE IF NOT EXISTS kv_store (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT)").run();
+        await env.DB.prepare(
+          "INSERT INTO kv_store (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at"
+        ).bind(KEY, payload, Math.floor(Date.now() / 1e3)).run();
+      } catch {
+      }
     }
     if (env.KV && typeof env.KV.put === "function") {
-      await env.KV.put(KEY, payload);
-      return;
+      try {
+        await env.KV.put(KEY, payload);
+      } catch {
+      }
     }
-    globalThis.__PG_MEMORY__ = payload;
   }
   async get(activeHost = "") {
     const cache = cacheRoot();
     const now = Date.now();
-    if (cache.state && now - cache.at < TTL) return cache.state;
+    if (cache.state && now - cache.at < TTL) {
+      if (activeHost && cache.state.hosts && cache.state.hosts.length) {
+        for (const h of cache.state.hosts) {
+          if (h.address === "your-worker.workers.dev" || h.address === "edge.pasarguard-cf.workers.dev") {
+            h.address = activeHost;
+          }
+          if (h.sni === "your-worker.workers.dev" || h.sni === "edge.pasarguard-cf.workers.dev") {
+            h.sni = activeHost;
+          }
+          if (h.hostHeader === "your-worker.workers.dev" || h.hostHeader === "edge.pasarguard-cf.workers.dev") {
+            h.hostHeader = activeHost;
+          }
+        }
+      }
+      return cache.state;
+    }
     let state = await this.readRaw();
     if (!state) {
       state = await createInitialState(this.env, activeHost);
@@ -563,6 +633,19 @@ var Store = class {
     state.templates = state.templates || [];
     state.traffic = state.traffic || [];
     state.auditLog = state.auditLog || [];
+    if (activeHost && state.hosts.length) {
+      for (const h of state.hosts) {
+        if (h.address === "your-worker.workers.dev" || h.address === "edge.pasarguard-cf.workers.dev") {
+          h.address = activeHost;
+        }
+        if (h.sni === "your-worker.workers.dev" || h.sni === "edge.pasarguard-cf.workers.dev") {
+          h.sni = activeHost;
+        }
+        if (h.hostHeader === "your-worker.workers.dev" || h.hostHeader === "edge.pasarguard-cf.workers.dev") {
+          h.hostHeader = activeHost;
+        }
+      }
+    }
     cache.state = state;
     cache.at = now;
     return state;
@@ -571,13 +654,8 @@ var Store = class {
     const cache = cacheRoot();
     cache.state = state;
     cache.at = Date.now();
-    const task = this.writeRaw(state).catch(() => {
-    });
-    if (ctx && typeof ctx.waitUntil === "function") {
-      ctx.waitUntil(task);
-      return;
-    }
-    await task;
+    await this.writeRaw(state);
+    void ctx;
   }
   async refresh() {
     const cache = cacheRoot();
@@ -662,16 +740,17 @@ function resolveHostDomain(val, activeHost) {
 function buildLinks(user, hosts, settings = {}, activeHost = "") {
   const links = [];
   const customDomain = (settings.subDomain || "").replace(/^https?:\/\//, "").replace(/\/.*$/, "").trim();
-  const liveHost = customDomain || activeHost;
-  for (const host of hosts) {
-    if (host.isDisabled) continue;
+  const liveHost = customDomain || activeHost || "your-worker.workers.dev";
+  const activeHosts = (hosts || []).filter((h) => !h.isDisabled);
+  for (const host of activeHosts) {
     const groups = Array.isArray(host.groupId) ? host.groupId : [host.groupId];
     if (groups.length && user.groups && user.groups.length && !groups.some((g) => user.groups.includes(g))) continue;
     if (host.protocol === "trojan" && !(user.protocols || []).includes("trojan")) continue;
     if (host.protocol === "vless" && !(user.protocols || []).includes("vless")) continue;
-    const addr = resolveHostDomain(host.address, liveHost);
+    const addr = resolveHostDomain(host.address, liveHost) || liveHost;
     const sni = resolveHostDomain(host.sni, liveHost) || addr;
     const hdrHost = resolveHostDomain(host.hostHeader, liveHost) || addr;
+    const port = Number(host.port) || 443;
     const remark = `${settings.panelName || "PasarGuard"} | ${host.remark}`;
     const params = new URLSearchParams();
     if (host.protocol === "trojan") {
@@ -686,7 +765,7 @@ function buildLinks(user, hosts, settings = {}, activeHost = "") {
         protocol: "trojan",
         remark,
         host: host.remark,
-        uri: `trojan://${enc22(user.password)}@${addr}:${host.port}?${params.toString()}#${enc22(remark)}`
+        uri: `trojan://${enc22(user.password)}@${addr}:${port}?${params.toString()}#${enc22(remark)}`
       });
     } else {
       params.set("encryption", "none");
@@ -701,9 +780,28 @@ function buildLinks(user, hosts, settings = {}, activeHost = "") {
         protocol: "vless",
         remark,
         host: host.remark,
-        uri: `vless://${user.uuid}@${addr}:${host.port}?${params.toString()}#${enc22(remark)}`
+        uri: `vless://${user.uuid}@${addr}:${port}?${params.toString()}#${enc22(remark)}`
       });
     }
+  }
+  if (!links.length && user) {
+    const remark = `${settings.panelName || "PasarGuard"} | Unlimited Fast VLESS`;
+    const params = new URLSearchParams({
+      encryption: "none",
+      security: "tls",
+      sni: liveHost,
+      alpn: "h2,http/1.1",
+      type: "ws",
+      host: liveHost,
+      path: "/vless-ws?ed=2560",
+      fp: "chrome"
+    });
+    links.push({
+      protocol: "vless",
+      remark,
+      host: "Unlimited Fast VLESS",
+      uri: `vless://${user.uuid}@${liveHost}:443?${params.toString()}#${enc22(remark)}`
+    });
   }
   return links;
 }
@@ -711,7 +809,7 @@ function buildV2raySubscription(links) {
   return b64(links.map((l) => l.uri).join("\n"));
 }
 function clashName(link, index) {
-  const safe = String(link.remark || `Proxy ${index + 1}`).replace(/["']/g, "");
+  const safe = String(link.remark || `Proxy ${index + 1}`).replace(/["'\r\n]/g, "");
   return `"${safe} ${index + 1}"`;
 }
 function buildClashSubscription(links, user, settings = {}) {
@@ -724,24 +822,27 @@ function buildClashSubscription(links, user, settings = {}) {
   lines.push("proxies:");
   if (!links.length) lines.push("  []");
   links.forEach((link, index) => {
-    const p = new URL(link.uri.replace(/^vless:\/?\/?/, "https://").replace(/^trojan:\/?\/?/, "https://"));
-    const params = p.searchParams;
-    lines.push(`  - name: ${clashName(link, index)}`);
-    lines.push(`    type: ${link.protocol}`);
-    lines.push(`    server: ${p.hostname}`);
-    lines.push(`    port: ${p.port || 443}`);
-    if (link.protocol === "vless") lines.push(`    uuid: ${user.uuid}`);
-    else lines.push(`    password: "${String(user.password).replace(/"/g, "")}"`);
-    lines.push("    network: ws");
-    lines.push("    udp: true");
-    lines.push(`    tls: ${params.get("security") !== "none"}`);
-    if (params.get("sni")) lines.push(`    servername: ${params.get("sni")}`);
-    if (params.get("fp")) lines.push(`    client-fingerprint: ${params.get("fp")}`);
-    if (link.protocol === "vless") lines.push('    flow: ""');
-    lines.push("    ws-opts:");
-    lines.push(`      path: ${JSON.stringify(params.get("path") || "/")}`);
-    lines.push("      headers:");
-    lines.push(`        Host: ${params.get("host") || p.hostname}`);
+    try {
+      const p = new URL(link.uri.replace(/^vless:(\/\/)?/, "https://").replace(/^trojan:(\/\/)?/, "https://"));
+      const params = p.searchParams;
+      lines.push(`  - name: ${clashName(link, index)}`);
+      lines.push(`    type: ${link.protocol}`);
+      lines.push(`    server: ${p.hostname}`);
+      lines.push(`    port: ${p.port || 443}`);
+      if (link.protocol === "vless") lines.push(`    uuid: ${user.uuid}`);
+      else lines.push(`    password: "${String(user.password).replace(/"/g, "")}"`);
+      lines.push("    network: ws");
+      lines.push("    udp: true");
+      lines.push(`    tls: ${params.get("security") !== "none"}`);
+      if (params.get("sni")) lines.push(`    servername: ${params.get("sni")}`);
+      if (params.get("fp")) lines.push(`    client-fingerprint: ${params.get("fp")}`);
+      if (link.protocol === "vless") lines.push('    flow: ""');
+      lines.push("    ws-opts:");
+      lines.push(`      path: ${JSON.stringify(params.get("path") || "/vless-ws?ed=2560")}`);
+      lines.push("      headers:");
+      lines.push(`        Host: ${params.get("host") || p.hostname}`);
+    } catch {
+    }
   });
   lines.push("proxy-groups:");
   lines.push('  - name: "PROXY"');
@@ -760,7 +861,7 @@ function trafficSeries(traffic, range) {
   const from = now - span;
   const points = traffic.filter((p) => p.bucket >= from - 86400).sort((a, b) => a.bucket - b.bucket);
   const bucketSize = span <= 24 * 3600 ? 3600 : 86400;
-  const map = /* @__PURE__ */ new Map();
+  const map = new Map();
   for (const p of points) {
     const key = Math.floor(p.bucket / bucketSize) * bucketSize;
     const current = map.get(key) || { bucket: key, upload: 0, download: 0 };
@@ -4873,6 +4974,11 @@ async function handleSubscription({ request, env, url, store, state, token, suff
     return textResponse(buildClashSubscription(links, user, state.settings), "text/yaml", {
       "subscription-userinfo": userInfoHeader(user),
       "profile-title": `base64:${btoa(`${state.settings.panelName || "PasarGuard"} | ${user.username}`)}`
+    });
+  }
+  if (suffix === "raw" || suffix === "plain" || fmtParam === "raw" || fmtParam === "plain" || url.searchParams.get("raw") === "1") {
+    return textResponse(links.map((l) => l.uri).join("\n"), "text/plain", {
+      "subscription-userinfo": userInfoHeader(user)
     });
   }
   if (suffix === "v2ray" || suffix === "sub" || fmtParam === "v2ray" || (!suffix && !isBrowser)) {
