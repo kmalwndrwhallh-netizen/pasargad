@@ -469,7 +469,7 @@ async function createInitialState(env = {}, activeHost = "") {
       telegramChatId: "",
       hwidEnabled: false,
       onboardingDone: false,
-      panelVersion: "8.0.0-core",
+      panelVersion: "5.6.0-cf",
       fragment: {
         enabled: true,
         packets: "tlshello",
@@ -528,6 +528,8 @@ async function createInitialState(env = {}, activeHost = "") {
       mergeEnabled: false,
       mergeLinks: "",
       proxyAutoHeal: false,
+      echEnabled: false,
+      echConfig: "aef.ir+https://1.1.1.1/dns-query",
       channelBot: {
         enabled: false,
         token: "",
@@ -752,6 +754,8 @@ var Store = class {
     state.settings.mergeEnabled = !!state.settings.mergeEnabled;
     state.settings.mergeLinks = state.settings.mergeLinks || "";
     state.settings.proxyAutoHeal = !!state.settings.proxyAutoHeal;
+    state.settings.echEnabled = !!state.settings.echEnabled;
+    state.settings.echConfig = state.settings.echConfig || "aef.ir+https://1.1.1.1/dns-query";
     state.settings.channelBot = {
       enabled: false,
       token: "",
@@ -981,6 +985,7 @@ function buildLinks(user, hosts, settings = {}, activeHost = "", proxies = []) {
     if (groups.length && user.groups && user.groups.length && !groups.some((g) => user.groups.includes(g))) continue;
     if (host.protocol === "trojan" && !(user.protocols || []).includes("trojan")) continue;
     if (host.protocol === "vless" && !(user.protocols || []).includes("vless")) continue;
+    const echVal = settings.echEnabled && settings.echConfig ? String(settings.echConfig).trim() : "";
 
     const addr = resolveHostDomain(host.address, liveHost);
     const sni = resolveHostDomain(host.sni, liveHost) || addr;
@@ -1016,6 +1021,7 @@ function buildLinks(user, hosts, settings = {}, activeHost = "", proxies = []) {
           params.set("host", hdrHost);
           params.set("path", finalPath);
           if (host.fingerprint) params.set("fp", host.fingerprint);
+          if (echVal && (host.security || "tls") === "tls") params.set("ech", echVal);
           links.push({
             protocol: "trojan",
             remark,
@@ -1032,12 +1038,26 @@ function buildLinks(user, hosts, settings = {}, activeHost = "", proxies = []) {
           params.set("host", hdrHost);
           params.set("path", finalPath);
           if (host.fingerprint) params.set("fp", host.fingerprint);
+          if (echVal && (host.security || "tls") === "tls") params.set("ech", echVal);
           links.push({
             protocol: "vless",
             remark,
             host: remark,
             location: locTag || "Auto",
             uri: `vless://${user.uuid}@${target.addr}:${host.port}?${params.toString()}#${enc22(remark)}`
+          });
+        }
+        if (host.protocol === "vless" && Array.isArray(user.protocols) && user.protocols.includes("shadowsocks")) {
+          const ssCreds = b64(`aes-256-gcm:${user.uuid}`);
+          const ssRemark = `${remark} (SS)`;
+          const ssParams = new URLSearchParams();
+          ssParams.set("plugin", `v2ray-plugin;tls;mux=0;mode=websocket;host=${hdrHost};path=${finalPath}`);
+          links.push({
+            protocol: "shadowsocks",
+            remark: ssRemark,
+            host: ssRemark,
+            location: locTag || "Auto",
+            uri: `ss://${ssCreds}@${target.addr}:${host.port}?${ssParams.toString()}#${enc22(ssRemark)}`
           });
         }
       }
@@ -1437,7 +1457,7 @@ function accountTraffic(state, user, upload = 0, download = 0) {
 
 // src/api.js
 var DAY2 = 86400;
-function sanitizeUser(user, state, origin) {
+function formatUserDto(user, state, origin) {
   const status = userStatus(user);
   return {
     id: user.id,
@@ -1653,7 +1673,7 @@ async function runChannelBotOnce(state, store, ctx, origin) {
   state.settings.channelBot = ch;
   audit(state, "channel-bot", "channel_bot.published", `${user.username} -> ${chanLabel}`);
   await store.save(state, ctx);
-  return { ok: true, user: sanitizeUser(user, state, baseOrigin), subUrl, messageId: ch.lastMessageId, channelBot: ch };
+  return { ok: true, user: formatUserDto(user, state, baseOrigin), subUrl, messageId: ch.lastMessageId, channelBot: ch };
 }
 function audit(state, actor, action, target) {
   state.auditLog.unshift({ id: uuidv4(), at: nowSec(), actor: actor || "system", action, target: target || "" });
@@ -1790,7 +1810,7 @@ async function handleApi({ request, env, ctx, url, state, store, session, origin
     const sort = url.searchParams.get("sort") || "created_desc";
     const page = Math.max(1, Number(url.searchParams.get("page") || 1));
     const limit = clamp(Number(url.searchParams.get("limit") || 10), 1, 100);
-    let list = state.users.map((u) => sanitizeUser(u, state, origin));
+    let list = state.users.map((u) => formatUserDto(u, state, origin));
     if (search) list = list.filter((u) => u.username.includes(search) || u.note.toLowerCase().includes(search) || u.uuid.includes(search));
     if (statusFilter) list = list.filter((u) => u.status === statusFilter);
     if (groupFilter) list = list.filter((u) => (u.groups || []).includes(groupFilter));
@@ -1843,7 +1863,7 @@ async function handleApi({ request, env, ctx, url, state, store, session, origin
       sendTelegramAlert(state, ctx, `👤 <b>New User Created</b>\nUsername: <code>${result.user.username}</code>\nLimit: ${result.user.dataLimit ? formatBytes(result.user.dataLimit) : "Unlimited"}\nSub: ${origin}/${state.settings.subPath || "sub"}/${result.user.subToken}`);
     }
     await store.save(state, ctx);
-    return json({ user: sanitizeUser(result.user, state, origin) }, 201);
+    return json({ user: formatUserDto(result.user, state, origin) }, 201);
   }
   if (path === "/api/users/bulk" && method === "POST") {
     const body = await readBody(request);
@@ -1871,7 +1891,7 @@ async function handleApi({ request, env, ctx, url, state, store, session, origin
     const user = state.users.find((u) => u.id === seg[2]);
     if (!user) return json({ error: "User not found" }, 404);
     const action = seg[3];
-    if (!action && method === "GET") return json({ user: sanitizeUser(user, state, origin) });
+    if (!action && method === "GET") return json({ user: formatUserDto(user, state, origin) });
     if (!action && method === "PATCH") {
       const body = await readBody(request);
       if (body.username !== void 0) {
@@ -1895,7 +1915,7 @@ async function handleApi({ request, env, ctx, url, state, store, session, origin
       if (body.nextPlan !== void 0) user.nextPlan = body.nextPlan || { enabled: false };
       audit(state, actor, "user.modified", user.username);
       await store.save(state, ctx);
-      return json({ user: sanitizeUser(user, state, origin) });
+      return json({ user: formatUserDto(user, state, origin) });
     }
     if (!action && method === "DELETE") {
       state.users = state.users.filter((u) => u.id !== user.id);
@@ -1923,7 +1943,7 @@ async function handleApi({ request, env, ctx, url, state, store, session, origin
       user.status = "active";
       audit(state, actor, "user.usage_reset", user.username);
       await store.save(state, ctx);
-      return json({ user: sanitizeUser(user, state, origin) });
+      return json({ user: formatUserDto(user, state, origin) });
     }
     if (action === "revoke" && method === "POST") {
       user.subToken = makeSubToken();
@@ -1931,14 +1951,14 @@ async function handleApi({ request, env, ctx, url, state, store, session, origin
       user.password = makeSubToken().slice(0, 16);
       audit(state, actor, "user.credentials_revoked", user.username);
       await store.save(state, ctx);
-      return json({ user: sanitizeUser(user, state, origin) });
+      return json({ user: formatUserDto(user, state, origin) });
     }
     if (action === "status" && method === "POST") {
       const body = await readBody(request);
       user.status = String(body.status || "active");
       audit(state, actor, "user.status_changed", `${user.username} -> ${user.status}`);
       await store.save(state, ctx);
-      return json({ user: sanitizeUser(user, state, origin) });
+      return json({ user: formatUserDto(user, state, origin) });
     }
   }
   if (path === "/api/stats" && method === "GET") {
@@ -2140,7 +2160,9 @@ async function handleApi({ request, env, ctx, url, state, store, session, origin
       "subUpdateHours",
       "mergeEnabled",
       "mergeLinks",
-      "proxyAutoHeal"
+      "proxyAutoHeal",
+      "echEnabled",
+      "echConfig"
     ];
     for (const key of editable) if (body[key] !== void 0) state.settings[key] = body[key];
     if (state.settings.subPath) state.settings.subPath = String(state.settings.subPath).replace(/[^a-zA-Z0-9_-]/g, "");
@@ -2667,7 +2689,7 @@ async function handleApi({ request, env, ctx, url, state, store, session, origin
       http: cf.httpProtocol || "HTTP/2",
       kvBound: !!(env && env.KV),
       hostname: url.hostname,
-      version: "8.0.0-core",
+      version: "5.6.0-cf",
       usersTotal: state.users.length,
       cleanIpsCount: ((state.settings.scanner && state.settings.scanner.cleanIps) || []).length,
       proxiesCount: (state.proxies || []).length
@@ -2708,7 +2730,7 @@ async function handleApi({ request, env, ctx, url, state, store, session, origin
     state.users.unshift(res.user);
     audit(state, actor, "user.quick_trial", `${username} (${gb}GB / ${days}d)`);
     await store.save(state, ctx);
-    return json({ ok: true, user: sanitizeUser(res.user, state, origin) }, 201);
+    return json({ ok: true, user: formatUserDto(res.user, state, origin) }, 201);
   }
   if (path === "/api/users/export-csv" && method === "GET") {
     const csvEsc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
@@ -2759,7 +2781,7 @@ async function handleApi({ request, env, ctx, url, state, store, session, origin
     state.users.unshift(cloned);
     audit(state, actor, "user.cloned", `${src.username} -> ${username}`);
     await store.save(state, ctx);
-    return json({ ok: true, user: sanitizeUser(cloned, state, origin) }, 201);
+    return json({ ok: true, user: formatUserDto(cloned, state, origin) }, 201);
   }
   if (path === "/api/settings/rotate-apikey" && method === "POST") {
     const body = await readBody(request);
@@ -3363,6 +3385,298 @@ function activateOnHoldUser(user) {
     user.status = "active";
   }
 }
+
+// --- Edge 4-Tier Engine Helpers: Shadowsocks AEAD Crypto, DoH DNS, SNI Sniffer, SOCKS4, 4-Tier Race ---
+var EDGE_IATA_LIST = [
+  "FRA", "AMS", "LHR", "CDG", "VIE", "HEL", "CPH", "MAD", "BCN", "MXP",
+  "FCO", "ZRH", "WAW", "PRG", "DUB", "GVA", "BRU", "LIS", "ATH", "SOF",
+  "BUD", "MUC", "SIN", "NRT", "HKG", "TPE", "ICN", "DXB", "BOM", "YYZ",
+  "JFK", "EWR", "LAX", "SFO", "ORD", "MIA", "SEA", "IAD", "ATL"
+];
+var EDGE_SS_KEY_CACHE = new Map();
+var EdgeSSCrypto = {
+  async getMasterKeyMaterial(password) {
+    if (EDGE_SS_KEY_CACHE.has(password)) return EDGE_SS_KEY_CACHE.get(password);
+    const pass = textEncoder.encode(password);
+    const key = new Uint8Array(32);
+    let hash = new Uint8Array(0);
+    let offset = 0;
+    while (offset < 32) {
+      const data = new Uint8Array(hash.length + pass.length);
+      data.set(hash);
+      data.set(pass, hash.length);
+      const digest = await crypto.subtle.digest("MD5", data);
+      hash = new Uint8Array(digest);
+      const len = Math.min(hash.length, 32 - offset);
+      key.set(hash.subarray(0, len), offset);
+      offset += len;
+    }
+    const keyMaterial = await crypto.subtle.importKey("raw", key, { name: "HKDF" }, false, ["deriveKey"]);
+    if (EDGE_SS_KEY_CACHE.size > 400) EDGE_SS_KEY_CACHE.clear();
+    EDGE_SS_KEY_CACHE.set(password, keyMaterial);
+    return keyMaterial;
+  },
+  async deriveSubkey(password, salt) {
+    const keyMaterial = await this.getMasterKeyMaterial(password);
+    return crypto.subtle.deriveKey(
+      { name: "HKDF", hash: "SHA-1", salt, info: textEncoder.encode("ss-subkey") },
+      keyMaterial,
+      { name: "AES-GCM", length: 256 },
+      false,
+      ["encrypt", "decrypt"]
+    );
+  },
+  incrementNonce(nonce) {
+    for (let i = 0; i < nonce.length; i++) {
+      nonce[i]++;
+      if (nonce[i] !== 0) break;
+    }
+  },
+  async decryptChunk(key, nonce, encryptedData) {
+    try {
+      const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv: nonce }, key, encryptedData);
+      this.incrementNonce(nonce);
+      return new Uint8Array(decrypted);
+    } catch {
+      return null;
+    }
+  },
+  async encryptChunk(key, nonce, data) {
+    try {
+      const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce }, key, data);
+      this.incrementNonce(nonce);
+      return new Uint8Array(encrypted);
+    } catch {
+      return null;
+    }
+  }
+};
+
+function concatUint8(a, b) {
+  if (!a || !a.byteLength) return b || new Uint8Array(0);
+  if (!b || !b.byteLength) return a;
+  const out = new Uint8Array(a.byteLength + b.byteLength);
+  out.set(a, 0);
+  out.set(b, a.byteLength);
+  return out;
+}
+
+function isTelegramDcIp(ip) {
+  return /^(149\.154\.|91\.108\.|91\.105\.19[23]\.|95\.161\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.|185\.76\.151\.|2001:b28:f23[dcef]:|2001:67c:4e8:|2a0a:f280:)/i.test(String(ip || ""));
+}
+
+function isBlockedPrivateTarget(host, port) {
+  if (port === 25) return true;
+  const clean = String(host || "").replace(/^\[|\]$/g, "").toLowerCase();
+  return /^(0\.|127\.|10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[0-1])\.|169\.254\.|198\.1[89]\.|localhost$|::1$|::ffff:|fd[0-9a-f]{2}:|fe80:)/i.test(clean);
+}
+
+function sniffClientSniOrHost(rawData, port) {
+  if (!rawData || rawData.byteLength < 14) return null;
+  if (port === 443 && rawData.byteLength > 43 && rawData[0] === 0x16 && rawData[5] === 0x01) {
+    try {
+      let pos = 43;
+      const sessionIdLen = rawData[pos];
+      pos += 1 + sessionIdLen;
+      if (pos + 2 > rawData.byteLength) return null;
+      const cipherSuitesLen = (rawData[pos] << 8) | rawData[pos + 1];
+      pos += 2 + cipherSuitesLen;
+      if (pos + 1 > rawData.byteLength) return null;
+      const compMethodsLen = rawData[pos];
+      pos += 1 + compMethodsLen;
+      if (pos + 2 > rawData.byteLength) return null;
+      const extensionsLen = (rawData[pos] << 8) | rawData[pos + 1];
+      pos += 2;
+      const endPos = Math.min(pos + extensionsLen, rawData.byteLength);
+      while (pos + 4 <= endPos) {
+        const extType = (rawData[pos] << 8) | rawData[pos + 1];
+        const extLen = (rawData[pos + 2] << 8) | rawData[pos + 3];
+        pos += 4;
+        if (extType === 0x0000 && pos + 5 <= endPos) {
+          let sniPos = pos + 2;
+          if (rawData[sniPos] === 0x00) {
+            const sniLen = (rawData[sniPos + 1] << 8) | rawData[sniPos + 2];
+            if (sniPos + 3 + sniLen <= endPos) {
+              const domain = textDecoder.decode(rawData.subarray(sniPos + 3, sniPos + 3 + sniLen)).trim();
+              if (domain && domain.includes(".")) return domain;
+            }
+          }
+          break;
+        }
+        pos += extLen;
+      }
+    } catch {}
+  }
+  try {
+    const headStr = textDecoder.decode(rawData.subarray(0, Math.min(rawData.byteLength, 2048)));
+    if (/^(GET|POST|HEAD|PUT|DELETE|OPTIONS|CONNECT|PATCH)\s/i.test(headStr)) {
+      const m = headStr.match(/\r\n[Hh][Oo][Ss][Tt]:\s*([^\r\n:]+)/);
+      if (m && m[1]) {
+        const h = m[1].trim();
+        if (h && h.length < 256 && !h.includes(" ") && h.includes(".")) return h;
+      }
+    }
+  } catch {}
+  return null;
+}
+
+function getEdgeDohUrl(state) {
+  const rt = (state && state.settings && state.settings.routing) || {};
+  if (rt.blockPorn) return "https://family.adguard-dns.com/dns-query";
+  if (rt.blockAds !== false) return "https://dns.adguard-dns.com/dns-query";
+  return rt.remoteDns || "https://cloudflare-dns.com/dns-query";
+}
+
+function applyEdgeDomainPolicy(domain, state) {
+  if (!domain) return { blocked: false, rewritten: null };
+  const rt = (state && state.settings && state.settings.routing) || {};
+  const low = domain.toLowerCase();
+  const customBlock = splitDomainList(rt.customBlock);
+  if (customBlock.some((d) => low === d || low.endsWith("." + d))) {
+    return { blocked: true, rewritten: null };
+  }
+  if (rt.blockPorn) {
+    if (/^(www\.)?google\.[a-z.]+$/i.test(low)) return { blocked: false, rewritten: "forcesafesearch.google.com" };
+    if (/^(www\.|m\.)?youtube\.com$/i.test(low)) return { blocked: false, rewritten: "restrict.youtube.com" };
+    if (/^(www\.)?bing\.com$/i.test(low)) return { blocked: false, rewritten: "strict.bing.com" };
+    if (/^(www\.)?duckduckgo\.com$/i.test(low)) return { blocked: false, rewritten: "safe.duckduckgo.com" };
+  }
+  return { blocked: false, rewritten: null };
+}
+
+async function forwardVlessDnsOverHttps(udpChunk, server, respHeader, onTraffic, dohUrl) {
+  try {
+    let offset = 0;
+    let headerSent = false;
+    while (offset + 2 <= udpChunk.byteLength) {
+      const len = (udpChunk[offset] << 8) | udpChunk[offset + 1];
+      if (offset + 2 + len > udpChunk.byteLength) break;
+      const dnsQuery = udpChunk.subarray(offset + 2, offset + 2 + len);
+      offset += 2 + len;
+      const res = await fetch(dohUrl, {
+        method: "POST",
+        headers: { "accept": "application/dns-message", "content-type": "application/dns-message" },
+        body: dnsQuery
+      });
+      if (!res.ok) continue;
+      const ans = new Uint8Array(await res.arrayBuffer());
+      if (typeof onTraffic === "function") onTraffic(dnsQuery.byteLength, ans.byteLength);
+      const frame = new Uint8Array(2 + ans.byteLength);
+      frame[0] = (ans.byteLength >> 8) & 0xff;
+      frame[1] = ans.byteLength & 0xff;
+      frame.set(ans, 2);
+      if (!headerSent && respHeader && respHeader.byteLength) {
+        headerSent = true;
+        const merged = new Uint8Array(respHeader.byteLength + frame.byteLength);
+        merged.set(respHeader, 0);
+        merged.set(frame, respHeader.byteLength);
+        server.send(merged);
+      } else {
+        server.send(frame);
+      }
+    }
+    return headerSent;
+  } catch {
+    return false;
+  }
+}
+
+async function forwardTrojanDnsOverHttps(udpChunk, server, onTraffic, dohUrl) {
+  try {
+    let offset = 0;
+    while (offset + 7 <= udpChunk.byteLength) {
+      const addrType = udpChunk[offset++];
+      let addrBytes = [];
+      if (addrType === 1) {
+        if (offset + 4 > udpChunk.byteLength) break;
+        addrBytes = [addrType, udpChunk[offset], udpChunk[offset + 1], udpChunk[offset + 2], udpChunk[offset + 3]];
+        offset += 4;
+      } else if (addrType === 3) {
+        const dLen = udpChunk[offset++];
+        if (offset + dLen > udpChunk.byteLength) break;
+        addrBytes = [addrType, dLen, ...udpChunk.subarray(offset, offset + dLen)];
+        offset += dLen;
+      } else if (addrType === 4) {
+        if (offset + 16 > udpChunk.byteLength) break;
+        addrBytes = [addrType, ...udpChunk.subarray(offset, offset + 16)];
+        offset += 16;
+      } else {
+        break;
+      }
+      if (offset + 6 > udpChunk.byteLength) break;
+      const portHi = udpChunk[offset++];
+      const portLo = udpChunk[offset++];
+      const len = (udpChunk[offset++] << 8) | udpChunk[offset++];
+      offset += 2; // CRLF
+      if (offset + len > udpChunk.byteLength) break;
+      const dnsQuery = udpChunk.subarray(offset, offset + len);
+      offset += len;
+      const res = await fetch(dohUrl, {
+        method: "POST",
+        headers: { "accept": "application/dns-message", "content-type": "application/dns-message" },
+        body: dnsQuery
+      });
+      if (!res.ok) continue;
+      const ans = new Uint8Array(await res.arrayBuffer());
+      if (typeof onTraffic === "function") onTraffic(dnsQuery.byteLength, ans.byteLength);
+      const pkt = new Uint8Array(addrBytes.length + 6 + ans.byteLength);
+      pkt.set(addrBytes, 0);
+      let p = addrBytes.length;
+      pkt[p++] = portHi;
+      pkt[p++] = portLo;
+      pkt[p++] = (ans.byteLength >> 8) & 0xff;
+      pkt[p++] = ans.byteLength & 0xff;
+      pkt[p++] = 0x0d;
+      pkt[p++] = 0x0a;
+      pkt.set(ans, p);
+      server.send(pkt);
+    }
+  } catch {}
+}
+
+async function dialSocks4(spec, targetHost, targetPort, initialData) {
+  const sClean = String(spec || "").trim().replace(/^socks4:\/\//i, "");
+  const { host, port } = parseHostPort(sClean, 1080);
+  const s = connect({ hostname: host, port });
+  if (s.opened) await s.opened;
+  const writer = s.writable.getWriter();
+  const reader = s.readable.getReader();
+  try {
+    const cleanTarget = targetHost.replace(/^\[|\]$/g, "");
+    const isV4 = /^(?:\d{1,3}\.){3}\d{1,3}$/.test(cleanTarget);
+    const pHi = (targetPort >> 8) & 0xff;
+    const pLo = targetPort & 0xff;
+    let req;
+    if (isV4) {
+      const ip = cleanTarget.split(".").map(Number);
+      req = new Uint8Array([0x04, 0x01, pHi, pLo, ip[0], ip[1], ip[2], ip[3], 0x00]);
+    } else {
+      const hBytes = textEncoder.encode(cleanTarget);
+      req = new Uint8Array(9 + hBytes.length + 1);
+      req[0] = 0x04; req[1] = 0x01; req[2] = pHi; req[3] = pLo;
+      req[4] = 0x00; req[5] = 0x00; req[6] = 0x00; req[7] = 0x01; req[8] = 0x00;
+      req.set(hBytes, 9);
+      req[9 + hBytes.length] = 0x00;
+    }
+    await writer.write(req);
+    const r = await Promise.race([
+      reader.read(),
+      new Promise((_, rej) => setTimeout(() => rej(new Error("SOCKS4 timeout")), 4000))
+    ]);
+    if (!r.value || r.value.length < 2 || r.value[0] !== 0x00 || r.value[1] !== 0x5a) {
+      throw new Error("SOCKS4 connect rejected");
+    }
+    reader.releaseLock();
+    if (initialData && initialData.byteLength) await writer.write(initialData);
+    return { socket: s, writer };
+  } catch (err) {
+    try { reader.releaseLock(); } catch {}
+    try { writer.releaseLock(); } catch {}
+    try { s.close(); } catch {}
+    throw err;
+  }
+}
+
 function resolveRouteProxies(request, state, user) {
   const list = [];
   const allProxies = Array.isArray(state.proxies) ? state.proxies : [];
@@ -3372,7 +3686,11 @@ function resolveRouteProxies(request, state, user) {
     if (pxId) {
       const found = allProxies.find((p) => p.id === pxId && p.enabled !== false);
       if (found) list.push(found);
-      else if (pxId.includes(".") || pxId.includes(":")) list.push({ address: pxId, type: pxId.startsWith("socks5://") ? "socks5" : "proxyip" });
+      else if (pxId.includes(".") || pxId.includes(":")) {
+        const low = pxId.toLowerCase();
+        const t = low.startsWith("socks5://") ? "socks5" : low.startsWith("socks4://") ? "socks4" : (low.startsWith("http://") || low.startsWith("https://")) ? "http" : "proxyip";
+        list.push({ address: pxId, type: t });
+      }
     }
   } catch {}
   if (user && Array.isArray(user.proxyIds) && user.proxyIds.length) {
@@ -3387,45 +3705,125 @@ function resolveRouteProxies(request, state, user) {
     .filter(Boolean);
   for (const addr of fallbackRaw) {
     if (!list.some((x) => x.address === addr)) {
-      list.push({ address: addr, type: addr.startsWith("socks5://") ? "socks5" : "proxyip" });
+      const low = addr.toLowerCase();
+      const t = low.startsWith("socks5://") ? "socks5" : low.startsWith("socks4://") ? "socks4" : (low.startsWith("http://") || low.startsWith("https://")) ? "http" : "proxyip";
+      list.push({ address: addr, type: t });
     }
   }
   return list;
 }
+
 async function dialSocket(hostname, port, initialData) {
   const cleanHost = hostname.startsWith("[") && hostname.endsWith("]") ? hostname.slice(1, -1) : hostname;
   const s = connect({ hostname: cleanHost, port });
-  if (s.opened) await s.opened;
+  await Promise.race([
+    s.opened,
+    new Promise((_, rej) => setTimeout(() => rej(new Error("TCP connect timeout")), 5000))
+  ]);
   const w = s.writable.getWriter();
   if (initialData && initialData.byteLength) await w.write(initialData);
   return { socket: s, writer: w };
 }
+
 async function dialProxyEntry(entry, remoteHost, remotePort, initialData) {
   const addrSpec = formatProxyEntryAddress(entry);
-  const pType = String(entry.type || entry.protocol || "proxyip").toLowerCase();
-  if (pType === "socks5" || addrSpec.startsWith("socks5://")) {
+  const pType = String(entry.type || entry.protocol || "auto").toLowerCase();
+  if (pType === "socks5" || addrSpec.toLowerCase().startsWith("socks5://")) {
     return dialSocks5(addrSpec, remoteHost, remotePort, initialData);
   }
-  if (pType === "http" || pType === "https" || addrSpec.startsWith("http://") || addrSpec.startsWith("https://")) {
+  if (pType === "socks4" || addrSpec.toLowerCase().startsWith("socks4://")) {
+    return dialSocks4(addrSpec, remoteHost, remotePort, initialData);
+  }
+  if (pType === "http" || pType === "https" || /^https?:\/\//i.test(addrSpec)) {
     return dialHttpConnect(addrSpec, remoteHost, remotePort, initialData);
   }
-  const { host, port } = parseHostPort(addrSpec, remotePort || 443);
-  return dialSocket(host, port, initialData);
+  if (pType === "proxyip") {
+    const { host, port } = parseHostPort(addrSpec, remotePort || 443);
+    return dialSocket(host, port, initialData);
+  }
+  // Edge auto-probe race: SOCKS5 vs HTTP CONNECT concurrently
+  const race = [
+    dialSocks5(addrSpec, remoteHost, remotePort, initialData),
+    dialHttpConnect(addrSpec, remoteHost, remotePort, initialData)
+  ];
+  const winner = await Promise.any(race);
+  Promise.allSettled(race).then((results) => {
+    for (const r of results) {
+      if (r.status === "fulfilled" && r.value && r.value.socket && r.value.socket !== winner.socket) {
+        try { r.value.writer.releaseLock(); } catch {}
+        try { r.value.socket.close(); } catch {}
+      }
+    }
+  }).catch(() => {});
+  return winner;
 }
-async function openUpstreamSocket(remoteHost, remotePort, initialData, proxyList, forceProxyFirst) {
-  if (forceProxyFirst && proxyList.length) {
+
+async function raceProxyEntries(candidates, remoteHost, remotePort, initialData) {
+  if (!candidates.length) throw new Error("No proxy candidates");
+  let aborted = false;
+  const race = candidates.map((entry) =>
+    dialProxyEntry(entry, remoteHost, remotePort, initialData).then((conn) => {
+      if (aborted) {
+        try { conn.writer.releaseLock(); } catch {}
+        try { conn.socket.close(); } catch {}
+        throw new Error("Cancelled");
+      }
+      aborted = true;
+      return conn;
+    })
+  );
+  const winner = await Promise.any(race);
+  Promise.allSettled(race).then((results) => {
+    for (const r of results) {
+      if (r.status === "fulfilled" && r.value && r.value.socket && r.value.socket !== winner.socket) {
+        try { r.value.writer.releaseLock(); } catch {}
+        try { r.value.socket.close(); } catch {}
+      }
+    }
+  }).catch(() => {});
+  return winner;
+}
+
+function buildEdgeIataFallbacks(proxyList) {
+  const shuffled = EDGE_IATA_LIST.slice().sort(() => 0.5 - Math.random());
+  const iataEntries = [
+    { address: `${shuffled[0].toLowerCase()}.proxyip.cmliussss.net:443`, type: "proxyip" },
+    { address: `${shuffled[1].toLowerCase()}.proxyip.cmliussss.net:443`, type: "proxyip" },
+    { address: "proxyip.fxxk.dedyn.io:443", type: "proxyip" }
+  ];
+  const merged = [...proxyList];
+  for (const item of iataEntries) {
+    if (!merged.some((x) => x.address === item.address)) merged.push(item);
+  }
+  return merged;
+}
+
+async function openUpstreamSocket(remoteHost, remotePort, initialData, proxyList, forceProxyFirst, panelHost) {
+  const cleanDest = String(remoteHost || "").replace(/^\[|\]$/g, "").toLowerCase();
+  const isSelfLoop = !!panelHost && (cleanDest === panelHost.toLowerCase() || cleanDest.endsWith(".workers.dev") || cleanDest.endsWith(".pages.dev"));
+
+  // Tier 1 & Tier 2: Explicit user/route proxy OR Cloudflare Self-Loop concurrent race
+  if ((forceProxyFirst || isSelfLoop) && proxyList.length) {
+    if (isSelfLoop && proxyList.length > 1) {
+      try {
+        return { ...await raceProxyEntries(proxyList.slice(0, 4), remoteHost, remotePort, initialData), usedFallback: true };
+      } catch {}
+    }
     for (const entry of proxyList) {
       try {
         return { ...await dialProxyEntry(entry, remoteHost, remotePort, initialData), usedFallback: true };
       } catch {}
     }
   }
+
+  // Tier 3: Direct Edge TCP connection
   try {
     return { ...await dialSocket(remoteHost, remotePort, initialData), usedFallback: false };
   } catch (directError) {
-    if (!proxyList.length) throw directError;
+    // Tier 4: Automatic IATA Regional Relay + Configured ProxyIP Fallback
+    const fallbacks = buildEdgeIataFallbacks(proxyList);
     let lastErr = directError;
-    for (const entry of proxyList) {
+    for (const entry of fallbacks) {
       try {
         return { ...await dialProxyEntry(entry, remoteHost, remotePort, initialData), usedFallback: true };
       } catch (err) {
@@ -3435,8 +3833,9 @@ async function openUpstreamSocket(remoteHost, remotePort, initialData, proxyList
     throw lastErr;
   }
 }
-async function relay({ remoteHost, remotePort, initialData, proxyList, forceProxyFirst, server, sessionState, onTraffic, responsePrefix = null }) {
-  let { socket, writer, usedFallback } = await openUpstreamSocket(remoteHost, remotePort, initialData, proxyList, forceProxyFirst);
+
+async function relay({ remoteHost, remotePort, initialData, proxyList, forceProxyFirst, panelHost, server, sessionState, onTraffic, responsePrefix = null, onDownChunk = null }) {
+  let { socket, writer, usedFallback } = await openUpstreamSocket(remoteHost, remotePort, initialData, proxyList, forceProxyFirst, panelHost);
   let upload = initialData ? initialData.byteLength : 0;
   let download = 0;
   let closed = false;
@@ -3465,18 +3864,21 @@ async function relay({ remoteHost, remotePort, initialData, proxyList, forceProx
     try {
       await sock.readable.pipeTo(
         new WritableStream({
-          write(chunk) {
+          async write(chunk) {
             receivedAny = true;
-            download += chunk.byteLength;
+            const rawBytes = new Uint8Array(chunk);
+            download += rawBytes.byteLength;
             try {
+              const outBytes = onDownChunk ? await onDownChunk(rawBytes) : rawBytes;
+              if (!outBytes || !outBytes.byteLength) return;
               if (!prefixSent && responsePrefix) {
                 prefixSent = true;
-                const combined = new Uint8Array(responsePrefix.length + chunk.byteLength);
+                const combined = new Uint8Array(responsePrefix.length + outBytes.byteLength);
                 combined.set(responsePrefix, 0);
-                combined.set(new Uint8Array(chunk), responsePrefix.length);
+                combined.set(outBytes, responsePrefix.length);
                 server.send(combined);
               } else {
-                server.send(chunk);
+                server.send(outBytes);
               }
             } catch {
               finalize();
@@ -3484,8 +3886,9 @@ async function relay({ remoteHost, remotePort, initialData, proxyList, forceProx
           }
         })
       );
-      if (!receivedAny && allowRetry && !closed && !sessionState.wsClosed && proxyList.length) {
-        for (const entry of proxyList) {
+      if (!receivedAny && allowRetry && !closed && !sessionState.wsClosed) {
+        const fallbacks = buildEdgeIataFallbacks(proxyList);
+        for (const entry of fallbacks) {
           try {
             try { writer.releaseLock(); } catch {}
             try { sock.close(); } catch {}
@@ -3516,6 +3919,7 @@ async function relay({ remoteHost, remotePort, initialData, proxyList, forceProx
   }
   pipeReadable(socket, !usedFallback);
 }
+
 async function handleVless(server, data, request, env, state, store, ctx, sessionState) {
   try {
     if (data.length < 24) return closeSocket(server, 1002);
@@ -3527,22 +3931,58 @@ async function handleVless(server, data, request, env, state, store, ctx, sessio
     let offset = 18 + optLength;
     if (offset + 4 > data.length) return closeSocket(server, 1002);
     const command = data[offset++];
-    const port = data[offset] << 8 | data[offset + 1];
+    const port = (data[offset] << 8) | data[offset + 1];
     offset += 2;
-    const { host, offset: afterAddress } = parseVlessAddress(data, offset);
+    let { host, requestType, offset: afterAddress } = parseVlessAddress(data, offset);
     const payload = data.subarray(afterAddress);
-    if (command !== 1) return closeSocket(server, 1003, "UDP not supported");
     const user = state.users.find((u) => normalizeUuid(u.uuid) === uuid && (u.protocols || ["vless"]).includes("vless"));
     if (!user || !isUserActive(user)) return closeSocket(server, 1008, "user inactive");
     activateOnHoldUser(user);
+
+    // Native Binary DoH DNS Forwarding (UDP cmd=2 port=53 OR TCP port=53)
+    if (port === 53 && (command === 2 || command === 1)) {
+      const dohUrl = getEdgeDohUrl(state);
+      let respPrefix = new Uint8Array([version, 0]);
+      const sendDns = async (chunk) => {
+        const sent = await forwardVlessDnsOverHttps(chunk, server, respPrefix, (up, down) => {
+          accountTraffic(state, user, up, down);
+          store.saveThrottled(state, ctx);
+        }, dohUrl);
+        if (sent) respPrefix = null;
+      };
+      sessionState.onChunk = sendDns;
+      sessionState.onClose = () => {};
+      if (payload.byteLength) await sendDns(payload);
+      if (sessionState.pending.length) {
+        for (const q of sessionState.pending) await sendDns(q);
+        sessionState.pending.length = 0;
+      }
+      return;
+    }
+
+    if (command !== 1) return closeSocket(server, 1003, "UDP non-DNS not supported");
+
+    // TLS ClientHello SNI & HTTP Host Sniffing for FakeIP clients (with Telegram DC Fast-Pass)
+    const isIpTarget = requestType === 1 || requestType === 3;
+    if (isIpTarget && !isTelegramDcIp(host)) {
+      const sniffed = sniffClientSniOrHost(payload, port);
+      if (sniffed) host = sniffed;
+    }
+    if (isBlockedPrivateTarget(host, port)) return closeSocket(server, 1008, "blocked target");
+    const policy = applyEdgeDomainPolicy(host, state);
+    if (policy.blocked) return closeSocket(server, 1008, "domain blocked");
+    if (policy.rewritten) host = policy.rewritten;
+
+    const reqUrl = new URL(request.url);
     const proxyList = resolveRouteProxies(request, state, user);
-    const forceProxyFirst = proxyList.length > 0 && (["socks5", "http", "https"].includes(proxyList[0].type) || new URL(request.url).searchParams.has("px"));
+    const forceProxyFirst = proxyList.length > 0 && (["socks5", "socks4", "http", "https"].includes(proxyList[0].type) || reqUrl.searchParams.has("px"));
     await relay({
       remoteHost: host,
       remotePort: port,
       initialData: payload,
       proxyList,
       forceProxyFirst,
+      panelHost: reqUrl.hostname,
       server,
       sessionState,
       responsePrefix: new Uint8Array([version, 0]),
@@ -3555,6 +3995,7 @@ async function handleVless(server, data, request, env, state, store, ctx, sessio
     closeSocket(server, 1011, "vless error");
   }
 }
+
 async function handleTrojan(server, data, request, env, state, store, ctx, sessionState) {
   try {
     if (data.length < 60) return closeSocket(server, 1002);
@@ -3562,29 +4003,66 @@ async function handleTrojan(server, data, request, env, state, store, ctx, sessi
     let offset = 56;
     if (data[offset] === 13 && data[offset + 1] === 10) offset += 2;
     const command = data[offset++];
-    if (command !== 1) return closeSocket(server, 1003, "UDP not supported");
-    const { host, port, offset: afterAddress } = parseTrojanAddress(data, offset);
-    offset = afterAddress;
+    const parsed = parseTrojanAddress(data, offset);
+    let host = parsed.host;
+    const port = parsed.port;
+    const requestType = parsed.requestType;
+    offset = parsed.offset;
     if (data[offset] === 13 && data[offset + 1] === 10) offset += 2;
     const payload = data.subarray(offset);
+
     let matched = null;
     for (const user of state.users) {
       if (!(user.protocols || []).includes("trojan")) continue;
-      if (sha224Hex(String(user.password)) === hex) {
+      if (sha224Hex(String(user.password)) === hex || sha224Hex(String(user.uuid)) === hex) {
         matched = user;
         break;
       }
     }
     if (!matched || !isUserActive(matched)) return closeSocket(server, 1008, "user inactive");
     activateOnHoldUser(matched);
+
+    // Native Binary DoH DNS Forwarding for Trojan UDP (cmd=3, port=53)
+    if (command === 3 && port === 53) {
+      const dohUrl = getEdgeDohUrl(state);
+      const sendDns = async (chunk) => {
+        await forwardTrojanDnsOverHttps(chunk, server, (up, down) => {
+          accountTraffic(state, matched, up, down);
+          store.saveThrottled(state, ctx);
+        }, dohUrl);
+      };
+      sessionState.onChunk = sendDns;
+      sessionState.onClose = () => {};
+      if (payload.byteLength) await sendDns(payload);
+      if (sessionState.pending.length) {
+        for (const q of sessionState.pending) await sendDns(q);
+        sessionState.pending.length = 0;
+      }
+      return;
+    }
+
+    if (command !== 1) return closeSocket(server, 1003, "UDP non-DNS not supported");
+
+    const isIpTarget = requestType === 1 || requestType === 4;
+    if (isIpTarget && !isTelegramDcIp(host)) {
+      const sniffed = sniffClientSniOrHost(payload, port);
+      if (sniffed) host = sniffed;
+    }
+    if (isBlockedPrivateTarget(host, port)) return closeSocket(server, 1008, "blocked target");
+    const policy = applyEdgeDomainPolicy(host, state);
+    if (policy.blocked) return closeSocket(server, 1008, "domain blocked");
+    if (policy.rewritten) host = policy.rewritten;
+
+    const reqUrl = new URL(request.url);
     const proxyList = resolveRouteProxies(request, state, matched);
-    const forceProxyFirst = proxyList.length > 0 && (["socks5", "http", "https"].includes(proxyList[0].type) || new URL(request.url).searchParams.has("px"));
+    const forceProxyFirst = proxyList.length > 0 && (["socks5", "socks4", "http", "https"].includes(proxyList[0].type) || reqUrl.searchParams.has("px"));
     await relay({
       remoteHost: host,
       remotePort: port,
       initialData: payload,
       proxyList,
       forceProxyFirst,
+      panelHost: reqUrl.hostname,
       server,
       sessionState,
       responsePrefix: null,
@@ -3597,6 +4075,151 @@ async function handleTrojan(server, data, request, env, state, store, ctx, sessi
     closeSocket(server, 1011, "trojan error");
   }
 }
+
+async function handleShadowsocks(server, data, request, env, state, store, ctx, sessionState) {
+  try {
+    if (data.length < 50) return closeSocket(server, 1002);
+    const salt = data.subarray(0, 32);
+    const encLen = data.subarray(32, 50);
+    let matched = null;
+    let upKey = null;
+    let upNonce = null;
+    let payloadLen = 0;
+
+    for (const user of state.users) {
+      if (!(user.protocols || []).includes("shadowsocks") || !isUserActive(user)) continue;
+      const candidateKey = await EdgeSSCrypto.deriveSubkey(String(user.uuid), salt);
+      const candidateNonce = new Uint8Array(12);
+      const decLen = await EdgeSSCrypto.decryptChunk(candidateKey, candidateNonce, encLen);
+      if (decLen && decLen.byteLength === 2) {
+        matched = user;
+        upKey = candidateKey;
+        upNonce = candidateNonce;
+        payloadLen = (decLen[0] << 8) | decLen[1];
+        break;
+      }
+    }
+    if (!matched || !upKey || data.length < 50 + payloadLen + 16) return closeSocket(server, 1008, "ss auth failed");
+    activateOnHoldUser(matched);
+
+    const encPayload = data.subarray(50, 50 + payloadLen + 16);
+    const decPayload = await EdgeSSCrypto.decryptChunk(upKey, upNonce, encPayload);
+    if (!decPayload) return closeSocket(server, 1002, "ss decrypt failed");
+
+    let offset = 0;
+    const addrType = decPayload[offset++];
+    let host = "";
+    if (addrType === 1) {
+      host = `${decPayload[offset++]}.${decPayload[offset++]}.${decPayload[offset++]}.${decPayload[offset++]}`;
+    } else if (addrType === 3) {
+      const dLen = decPayload[offset++];
+      host = textDecoder.decode(decPayload.subarray(offset, offset + dLen));
+      offset += dLen;
+    } else if (addrType === 4) {
+      const v6 = [];
+      for (let i = 0; i < 8; i++) v6.push(((decPayload[offset++] << 8) | decPayload[offset++]).toString(16));
+      host = `[${v6.join(":")}]`;
+    } else {
+      return closeSocket(server, 1002, "ss invalid addr");
+    }
+    const port = (decPayload[offset++] << 8) | decPayload[offset++];
+    let initialData = decPayload.subarray(offset);
+
+    let ssUpBuf = data.subarray(50 + payloadLen + 16);
+    let expectedLen = null;
+    const decodeIncomingStream = async (incoming) => {
+      ssUpBuf = concatUint8(ssUpBuf, incoming);
+      let readOff = 0;
+      let out = new Uint8Array(0);
+      while (true) {
+        if (expectedLen === null) {
+          if (ssUpBuf.byteLength - readOff < 18) break;
+          const decL = await EdgeSSCrypto.decryptChunk(upKey, upNonce, ssUpBuf.subarray(readOff, readOff + 18));
+          if (!decL) return null;
+          expectedLen = (decL[0] << 8) | decL[1];
+          readOff += 18;
+        }
+        if (expectedLen !== null) {
+          const need = expectedLen + 16;
+          if (ssUpBuf.byteLength - readOff < need) break;
+          const decP = await EdgeSSCrypto.decryptChunk(upKey, upNonce, ssUpBuf.subarray(readOff, readOff + need));
+          if (!decP) return null;
+          out = concatUint8(out, decP);
+          readOff += need;
+          expectedLen = null;
+        }
+      }
+      if (readOff > 0) ssUpBuf = ssUpBuf.subarray(readOff);
+      return out;
+    };
+
+    const extraFirst = await decodeIncomingStream(new Uint8Array(0));
+    if (extraFirst && extraFirst.byteLength) initialData = concatUint8(initialData, extraFirst);
+
+    const isIpTarget = addrType === 1 || addrType === 4;
+    if (isIpTarget && !isTelegramDcIp(host)) {
+      const sniffed = sniffClientSniOrHost(initialData, port);
+      if (sniffed) host = sniffed;
+    }
+    if (isBlockedPrivateTarget(host, port)) return closeSocket(server, 1008, "blocked target");
+    const policy = applyEdgeDomainPolicy(host, state);
+    if (policy.blocked) return closeSocket(server, 1008, "domain blocked");
+    if (policy.rewritten) host = policy.rewritten;
+
+    const downSalt = crypto.getRandomValues(new Uint8Array(32));
+    const downKey = await EdgeSSCrypto.deriveSubkey(String(matched.uuid), downSalt);
+    const downNonce = new Uint8Array(12);
+    let sentDownSalt = false;
+
+    const encryptDownChunk = async (plain) => {
+      let res = sentDownSalt ? new Uint8Array(0) : downSalt;
+      sentDownSalt = true;
+      for (let i = 0; i < plain.byteLength; i += 16384) {
+        const slice = plain.subarray(i, i + 16384);
+        const lenBuf = new Uint8Array([(slice.byteLength >> 8) & 0xff, slice.byteLength & 0xff]);
+        const encL = await EdgeSSCrypto.encryptChunk(downKey, downNonce, lenBuf);
+        const encP = await EdgeSSCrypto.encryptChunk(downKey, downNonce, slice);
+        if (encL && encP) res = concatUint8(res, concatUint8(encL, encP));
+      }
+      return res;
+    };
+
+    const reqUrl = new URL(request.url);
+    const proxyList = resolveRouteProxies(request, state, matched);
+    const forceProxyFirst = proxyList.length > 0 && (["socks5", "socks4", "http", "https"].includes(proxyList[0].type) || reqUrl.searchParams.has("px"));
+
+    await relay({
+      remoteHost: host,
+      remotePort: port,
+      initialData,
+      proxyList,
+      forceProxyFirst,
+      panelHost: reqUrl.hostname,
+      server,
+      sessionState,
+      onDownChunk: encryptDownChunk,
+      onTraffic: (upload, download) => {
+        accountTraffic(state, matched, upload, download);
+        store.saveThrottled(state, ctx);
+      }
+    });
+
+    const origOnChunk = sessionState.onChunk;
+    if (origOnChunk) {
+      sessionState.onChunk = async (rawChunk) => {
+        const plain = await decodeIncomingStream(rawChunk);
+        if (plain === null) {
+          closeSocket(server, 1002, "ss stream error");
+          return;
+        }
+        if (plain.byteLength) origOnChunk(plain);
+      };
+    }
+  } catch {
+    closeSocket(server, 1011, "ss error");
+  }
+}
+
 async function handleProxy(request, env, ctx, store) {
   const upgrade = (request.headers.get("upgrade") || "").toLowerCase();
   if (upgrade !== "websocket") {
@@ -3631,9 +4254,15 @@ async function handleProxy(request, env, ctx, store) {
       await handleVless(server, data, request, env, state, store, ctx, sessionState);
       return;
     }
-    const head = textDecoder.decode(data.subarray(0, Math.min(56, data.length)));
-    if (/^[0-9a-f]{56}$/i.test(head)) {
-      await handleTrojan(server, data, request, env, state, store, ctx, sessionState);
+    if (data.length >= 58 && data[56] === 13 && data[57] === 10) {
+      const head = textDecoder.decode(data.subarray(0, 56));
+      if (/^[0-9a-f]{56}$/i.test(head)) {
+        await handleTrojan(server, data, request, env, state, store, ctx, sessionState);
+        return;
+      }
+    }
+    if (data.length >= 50) {
+      await handleShadowsocks(server, data, request, env, state, store, ctx, sessionState);
       return;
     }
     closeSocket(server, 1002, "unknown protocol");
@@ -5780,6 +6409,7 @@ var app_client_default = [
   "              <div class=\"row\" style=\"gap:16px\">",
   "                <label class=\"row\" style=\"gap:7px;cursor:pointer\"><span class=\"checkbox ${selectedProtocols.includes(\"vless\") ? \"on\" : \"\"}\" data-act=\"toggle-protocol\" data-proto=\"vless\">${icon(\"check\", 11)}</span> VLESS</label>",
   "                <label class=\"row\" style=\"gap:7px;cursor:pointer\"><span class=\"checkbox ${selectedProtocols.includes(\"trojan\") ? \"on\" : \"\"}\" data-act=\"toggle-protocol\" data-proto=\"trojan\">${icon(\"check\", 11)}</span> Trojan</label>",
+  "                <label class=\"row\" style=\"gap:7px;cursor:pointer\"><span class=\"checkbox ${selectedProtocols.includes(\"shadowsocks\") ? \"on\" : \"\"}\" data-act=\"toggle-protocol\" data-proto=\"shadowsocks\">${icon(\"check\", 11)}</span> Shadowsocks</label>",
   "              </div>",
   "            </div>",
   "          </div>",
@@ -6406,7 +7036,23 @@ var app_client_default = [
   "            <div class=\"field\"><label class=\"label\">${L(\"Default protocol\", \"\u067e\u0631\u0648\u062a\u06a9\u0644 \u067e\u06cc\u0634\u200c\u0641\u0631\u0636\")}</label><select class=\"select\" id=\"sProtocol\"><option value=\"vless\" ${settings.defaultProtocol === \"vless\" ? \"selected\" : \"\"}>VLESS</option><option value=\"trojan\" ${settings.defaultProtocol === \"trojan\" ? \"selected\" : \"\"}>Trojan</option></select></div>",
   "            <div class=\"field\"><label class=\"label\">${L(\"Proxy IP\", \"\u067e\u0631\u0648\u06a9\u0633\u06cc IP\")}</label><input class=\"input\" id=\"sProxyIp\" value=\"${esc(settings.proxyIp || \"\")}\" placeholder=\"proxyip.example.com:443\"></div>",
   "          </div>",
-  "          <div class=\"alert\">${icon(\"info\")}<span>${L(\"The Proxy IP is used as a fallback for TCP connections when direct egress is blocked.\", \"\u0627\u0632 Proxy IP \u0628\u0647 \u0639\u0646\u0648\u0627\u0646 \u0645\u0633\u06cc\u0631 \u062c\u0627\u06cc\u06af\u0632\u06cc\u0646 \u0628\u0631\u0627\u06cc \u0627\u062a\u0635\u0627\u0644\u200c\u0647\u0627\u06cc TCP \u0627\u0633\u062a\u0641\u0627\u062f\u0647 \u0645\u06cc\u200c\u0634\u0648\u062f.\")}</span></div>",
+  "          <div class=\"row between\" style=\"padding:10px 12px;border:1px solid var(--border);border-radius:9px;background:var(--elevated)\">",
+  "            <div>",
+  "              <div style=\"font-weight:600;font-size:13px\">${L(\"Encrypted Client Hello (ECH)\", \"\u0631\u0645\u0632\u0646\u06af\u0627\u0631\u06cc SNI \u0628\u0627 \u0641\u0646\u0627\u0648\u0631\u06cc ECH (\u0628\u062f\u0648\u0646 \u0646\u0634\u062a SNI)\")}</div>",
+  "              <div class=\"tiny muted\">${L(\"Hides TLS SNI from DPI by injecting &ech= into VLESS/Trojan links.\", \"\u0646\u0627\u0645 \u062f\u0627\u0645\u0646\u0647 \u0648\u0627\u0642\u0639\u06cc \u0631\u0627 \u0627\u0632 \u062f\u06cc\u062f \u0633\u06cc\u0633\u062a\u0645 \u0641\u06cc\u0644\u062a\u0631\u06cc\u0646\u06af \u067e\u0646\u0647\u0627\u0646 \u0645\u06cc\u200c\u06a9\u0646\u062f.\")}</div>",
+  "            </div>",
+  "            <span class=\"switch ${settings.echEnabled ? \"on\" : \"\"}\" id=\"sEchOn\" data-act=\"toggle-switch\"></span>",
+  "          </div>",
+  "          <div class=\"field\">",
+  "            <label class=\"label\">${L(\"ECH Config / DoH Resolver\", \"\u062a\u0646\u0638\u06cc\u0645 ECH (\u067e\u06cc\u0634\u200c\u0641\u0631\u0636 \u06a9\u0644\u0648\u062f\u0641\u0644\u0631)\")}</label>",
+  "            <input class=\"input mono\" id=\"sEchConfig\" value=\"${esc(settings.echConfig || \"aef.ir+https://1.1.1.1/dns-query\")}\" placeholder=\"aef.ir+https://1.1.1.1/dns-query\">",
+  "            <div class=\"row\" style=\"gap:6px;flex-wrap:wrap;margin-top:4px\">",
+  "              <button type=\"button\" class=\"btn btn-sm mono\" data-act=\"ech-preset\" data-ech=\"aef.ir+https://1.1.1.1/dns-query\">Cloudflare DoH ECH</button>",
+  "              <button type=\"button\" class=\"btn btn-sm mono\" data-act=\"ech-preset\" data-ech=\"aef.ir+https://8.8.8.8/dns-query\">Google DoH ECH</button>",
+  "              <button type=\"button\" class=\"btn btn-sm mono\" data-act=\"ech-preset\" data-ech=\"aef.ir+tcp://1.1.1.1\">TCP 1.1.1.1 ECH</button>",
+  "            </div>",
+  "          </div>",
+  "          <div class=\"alert\">${icon(\"info\")}<span>${L(\"Edge 4-Tier Engine active: VLESS/Trojan/Shadowsocks + SOCKS5/SOCKS4/HTTP Race + Self-Loop Bypass + IATA Fallback + Binary DoH DNS.\", \"\u0645\u0648\u062a\u0648\u0631 \u0627\u062a\u0635\u0627\u0644 \u06f4 \u0644\u0627\u06cc\u0647 \u067e\u06cc\u0634\u0631\u0641\u062a\u0647 \u0641\u0639\u0627\u0644 \u0627\u0633\u062a: \u067e\u0634\u062a\u06cc\u0628\u0627\u0646\u06cc \u0647\u0645\u200c\u0632\u0645\u0627\u0646 VLESS/Trojan/Shadowsocks\u060c \u0631\u0642\u0627\u0628\u062a \u0645\u0648\u0627\u0632\u06cc \u067e\u0631\u0648\u06a9\u0633\u06cc\u200c\u0647\u0627\u060c \u062f\u0648\u0631 \u0632\u062f\u0646 Self-Loop \u06a9\u0644\u0648\u062f\u0641\u0644\u0631\u060c \u0641\u0627\u0644\u0628\u06a9 \u062f\u06cc\u062a\u0627\u0633\u0646\u062a\u0631\u0647\u0627\u06cc IATA \u0648 \u062a\u0628\u062f\u06cc\u0644 DNS \u0628\u0647 DoH.\")}</span></div>",
   "        </div>",
   "      </div>",
   "      <div class=\"card\">",
@@ -8291,6 +8937,8 @@ var app_client_default = [
   "              subDomain: q(\"#sSubDomain\"),",
   "              defaultProtocol: q(\"#sProtocol\"),",
   "              proxyIp: q(\"#sProxyIp\"),",
+  "              echEnabled: !!document.getElementById(\"sEchOn\")?.classList.contains(\"on\"),",
+  "              echConfig: q(\"#sEchConfig\"),",
   "              fragment: {",
   "                enabled: true,",
   "                packets: q(\"#sFragPackets\"),",
@@ -8885,6 +9533,12 @@ var app_client_default = [
   "        } catch (e) {",
   "          toast(e.message, \"error\");",
   "        }",
+  "        return;",
+  "      }",
+  "      case \"ech-preset\": {",
+  "        const inp = document.getElementById(\"sEchConfig\");",
+  "        if (inp) inp.value = target.dataset.ech || \"aef.ir+https://1.1.1.1/dns-query\";",
+  "        toast(L(\"ECH preset selected! Click Save settings.\", \"\u0645\u0642\u062f\u0627\u0631 ECH \u0627\u0646\u062a\u062e\u0627\u0628 \u0634\u062f\u061b \u0631\u0648\u06cc \u0630\u062e\u06cc\u0631\u0647 \u062a\u0646\u0638\u06cc\u0645\u0627\u062a \u0628\u0632\u0646\u06cc\u062f.\"));",
   "        return;",
   "      }",
   "      case \"frag-preset\": {",

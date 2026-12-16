@@ -8,13 +8,13 @@
 [![Cloudflare Edge](https://img.shields.io/badge/RUNTIME-CLOUDFLARE%20EDGE%20%2B%20CRON-F38020?style=for-the-badge&logo=cloudflare&logoColor=white)](https://workers.cloudflare.com/)
 [![Protocols](https://img.shields.io/badge/CORE-VLESS%20%7C%20TROJAN%20%7C%20SOCKS5%20%7C%20HTTP%20%7C%20WARP-6366F1?style=for-the-badge)](#features)
 [![Dual Bot](https://img.shields.io/badge/BOTS-CHANNEL%20BOT%20%2B%20ALERT%20BOT-A855F7?style=for-the-badge)](#features)
-[![Release](https://img.shields.io/badge/RELEASE-v8.0%20PRO-10B981?style=for-the-badge)](#deploy)
+[![Release](https://img.shields.io/badge/RELEASE-STABLE-10B981?style=for-the-badge)](#deploy)
 
-<h1>PasarGuard Edge v8 PRO</h1>
+<h1>PasarGuard Edge</h1>
 <p><b>پنل مدیریت و تانل تمام‌عیار کلودفلر با موتور پروکسی خارجی، ربات کانال مستقل و ضد فیلترینگ — بدون نیاز به VPS</b></p>
 
 <p>
-  <a href="#features">⚡ امکانات نسخه ۸</a> •
+  <a href="#features">⚡ امکانات این پنل</a> •
   <a href="#architecture">🛰️ معماری شبکه</a> •
   <a href="#deploy">🚀 راه‌اندازی ۲ دقیقه‌ای</a> •
   <a href="#endpoints">🔗 لینک‌های اشتراک</a>
@@ -27,7 +27,7 @@
 <a id="architecture"></a>
 ## 🛰️ Architecture | معماری شبکه لبه
 
-**PasarGuard Edge v8 PRO** یک هسته یکپارچه (`_worker.js`) روی شبکه جهانی کلودفلر است که علاوه بر تانل پرسرعت VLESS و Trojan، از **پروکسی‌های خارجی HTTP CONNECT، SOCKS5 و ProxyIP** با تشخیص خودکار پروتکل، پینگ و کشور پشتیبانی می‌کند و دو ربات تلگرام کاملاً مستقل (**ربات کانال زمان‌بندی‌شده** + **ربات هشدار ادمین**) را به‌صورت بومی اجرا می‌کند.
+**PasarGuard Edge** یک هسته یکپارچه (`_worker.js`) روی شبکه جهانی کلودفلر است که علاوه بر تانل پرسرعت VLESS و Trojan، از **پروکسی‌های خارجی HTTP CONNECT، SOCKS5 و ProxyIP** با تشخیص خودکار پروتکل، پینگ و کشور پشتیبانی می‌کند و دو ربات تلگرام کاملاً مستقل (**ربات کانال زمان‌بندی‌شده** + **ربات هشدار ادمین**) را به‌صورت بومی اجرا می‌کند.
 
 <div align="center">
   <img src="./assets/preview.svg" alt="PasarGuard Edge v6 Architecture" width="100%" />
@@ -36,7 +36,7 @@
 ---
 
 <a id="features"></a>
-## ⚡ Flagship Capabilities | امکانات کامل نسخه ۸ پرو
+## ⚡ Flagship Capabilities | امکانات کامل پاسارگارد اج
 
 <table>
   <thead>
@@ -71,6 +71,11 @@
       <td><b>🔗 Chain Proxy &amp; Routing</b></td>
       <td>Chain Cloudflare into any VLESS/Trojan/SOCKS5 for a 100% static IP + Iran/LAN bypass, AdBlock, Malware &amp; QUIC blocker, custom DoH DNS &amp; domain rules.</td>
       <td align="right">پروکسی زنجیره‌ای برای تثبیت آی‌پی ثابت (ترید و هوش مصنوعی) + دور زدن سایت‌های ایران، ضدتبلیغ، مسدودسازی QUIC و DNS امن</td>
+    </tr>
+    <tr>
+      <td><b>⚡ 4-Tier Edge Connection Core + ECH</b></td>
+      <td>Simultaneous <code>VLESS 0-RTT</code>, <code>Trojan</code> &amp; <code>Shadowsocks AEAD</code> engine with <code>Promise.any</code> proxy racing (SOCKS5/SOCKS4/HTTP), Cloudflare self-loop bypass, IATA regional relay fallback, binary DNS-over-HTTPS (port 53), TLS <code>ClientHello</code> SNI sniffer &amp; <code>ECH</code> support.</td>
+      <td align="right">هسته اتصال ۴ لایه پیشرفته: پشتیبانی هم‌زمان <code>VLESS</code>، <code>Trojan</code> و <code>Shadowsocks AEAD</code>، رقابت موازی پروکسی‌ها (SOCKS5/SOCKS4/HTTP)، دور زدن Self-Loop کلودفلر، فالبک دیتاسنترهای IATA، تبدیل DNS به DoH، استخراج SNI از ClientHello و رمزنگاری <code>ECH</code></td>
     </tr>
     <tr>
       <td><b>🧩 External Config Aggregator &amp; REST API</b></td>
@@ -136,6 +141,6 @@
 
 [![Join Channel](https://img.shields.io/badge/OFFICIAL%20CHANNEL-@tuunnel__net-0EA5E9?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/tuunnel_net)
 
-<sub><b>PasarGuard Edge v8 PRO</b> — External Proxy Auto-Detect · Dual Telegram Bots · Zero VPS</sub>
+<sub><b>PasarGuard Edge</b> — External Proxy Auto-Detect · Dual Telegram Bots · Zero VPS</sub>
 
 </div>
