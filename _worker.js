@@ -469,7 +469,7 @@ async function createInitialState(env = {}, activeHost = "") {
       telegramChatId: "",
       hwidEnabled: false,
       onboardingDone: false,
-      panelVersion: "6.0.0-ultra",
+      panelVersion: "7.0.0-apex",
       fragment: {
         enabled: true,
         packets: "tlshello",
@@ -522,6 +522,7 @@ async function createInitialState(env = {}, activeHost = "") {
         onBackup: false
       },
       lastOrigin: "",
+      subNotice: "",
       channelBot: {
         enabled: false,
         token: "",
@@ -2089,7 +2090,8 @@ async function handleApi({ request, env, ctx, url, state, store, session, origin
       "chainProxy",
       "warp",
       "stealth",
-      "telegramAlerts"
+      "telegramAlerts",
+      "subNotice"
     ];
     for (const key of editable) if (body[key] !== void 0) state.settings[key] = body[key];
     if (state.settings.subPath) state.settings.subPath = String(state.settings.subPath).replace(/[^a-zA-Z0-9_-]/g, "");
@@ -2616,7 +2618,7 @@ async function handleApi({ request, env, ctx, url, state, store, session, origin
       http: cf.httpProtocol || "HTTP/2",
       kvBound: !!(env && env.KV),
       hostname: url.hostname,
-      version: "5.0.0-ultra",
+      version: "7.0.0-apex",
       usersTotal: state.users.length,
       cleanIpsCount: ((state.settings.scanner && state.settings.scanner.cleanIps) || []).length,
       proxiesCount: (state.proxies || []).length
@@ -2641,6 +2643,159 @@ async function handleApi({ request, env, ctx, url, state, store, session, origin
   }
   if (path === "/api/warp/export" && method === "GET") {
     return json(buildWarpExports(state.settings, null));
+  }
+  if (path === "/api/warp/generate" && method === "POST") {
+    try {
+      const toB64 = (bytes) => {
+        let bin = "";
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        return btoa(bin);
+      };
+      const fromB64 = (str) => {
+        const bin = atob(str);
+        const out = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+        return out;
+      };
+      let privB64 = "";
+      let pubB64 = "";
+      try {
+        const kp = await crypto.subtle.generateKey({ name: "X25519" }, true, ["deriveBits"]);
+        const pubRaw = new Uint8Array(await crypto.subtle.exportKey("raw", kp.publicKey));
+        const pkcs8 = new Uint8Array(await crypto.subtle.exportKey("pkcs8", kp.privateKey));
+        const privRaw = pkcs8.slice(pkcs8.length - 32);
+        privB64 = toB64(privRaw);
+        pubB64 = toB64(pubRaw);
+      } catch {
+        const P = (1n << 255n) - 19n;
+        const mod = (a) => ((a % P) + P) % P;
+        const pow = (b, e) => {
+          let r = 1n;
+          b = mod(b);
+          while (e > 0n) {
+            if (e & 1n) r = (r * b) % P;
+            b = (b * b) % P;
+            e >>= 1n;
+          }
+          return r;
+        };
+        const privBytes = crypto.getRandomValues(new Uint8Array(32));
+        privBytes[0] &= 248;
+        privBytes[31] = (privBytes[31] & 127) | 64;
+        let k = 0n;
+        for (let i = 0; i < 32; i++) k |= BigInt(privBytes[i]) << BigInt(8 * i);
+        let x1 = 9n, x2 = 1n, z2 = 0n, x3 = 9n, z3 = 1n, swap = 0n;
+        for (let t = 254; t >= 0; t--) {
+          const kt = (k >> BigInt(t)) & 1n;
+          swap ^= kt;
+          if (swap) { [x2, x3] = [x3, x2]; [z2, z3] = [z3, z2]; }
+          swap = kt;
+          const A = mod(x2 + z2), AA = mod(A * A), B = mod(x2 - z2), BB = mod(B * B);
+          const E = mod(AA - BB), C = mod(x3 + z3), D = mod(x3 - z3);
+          const DA = mod(D * A), CB = mod(C * B);
+          x3 = mod((DA + CB) * (DA + CB));
+          z3 = mod(x1 * mod((DA - CB) * (DA - CB)));
+          x2 = mod(AA * BB);
+          z2 = mod(E * mod(AA + 121665n * E));
+        }
+        if (swap) { [x2, x3] = [x3, x2]; [z2, z3] = [z3, z2]; }
+        const resVal = mod(x2 * pow(z2, P - 2n));
+        const pubBytes = new Uint8Array(32);
+        for (let i = 0; i < 32; i++) pubBytes[i] = Number((resVal >> BigInt(8 * i)) & 255n);
+        privB64 = toB64(privBytes);
+        pubB64 = toB64(pubBytes);
+      }
+      const installId = randomToken(22);
+      const regRes = await fetch("https://api.cloudflareclient.com/v0a2158/reg", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json; charset=UTF-8",
+          "user-agent": "okhttp/3.12.1",
+          "cf-client-version": "a-6.10-2158"
+        },
+        body: JSON.stringify({
+          key: pubB64,
+          install_id: installId,
+          fcm_token: `${installId}:APA91b${randomToken(134)}`,
+          tos: new Date().toISOString().replace("Z", "+02:00"),
+          model: "PC",
+          serial_number: installId,
+          locale: "en_US"
+        })
+      });
+      if (!regRes.ok) {
+        const errTxt = await regRes.text().catch(() => "");
+        return json({ error: `Cloudflare WARP API error (${regRes.status}): ${errTxt.slice(0, 120)}` }, 400);
+      }
+      const reg = await regRes.json();
+      const cfg = (reg && reg.config) || {};
+      const iface = cfg.interface && cfg.interface.addresses ? cfg.interface.addresses : {};
+      const peer = Array.isArray(cfg.peers) && cfg.peers[0] ? cfg.peers[0] : {};
+      let reserved = "0,0,0";
+      if (cfg.client_id) {
+        try {
+          const cidBytes = fromB64(cfg.client_id);
+          if (cidBytes.length >= 3) reserved = `${cidBytes[0]},${cidBytes[1]},${cidBytes[2]}`;
+        } catch {}
+      }
+      state.settings.warp = {
+        ...(state.settings.warp || {}),
+        enabled: true,
+        privateKey: privB64,
+        publicKey: peer.public_key || "bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=",
+        addressV4: iface.v4 ? (iface.v4.includes("/") ? iface.v4 : `${iface.v4}/32`) : "172.16.0.2/32",
+        addressV6: iface.v6 ? (iface.v6.includes("/") ? iface.v6 : `${iface.v6}/128`) : "2606:4700:110:8a36:df92:102a:9602:fa18/128",
+        reserved,
+        endpoint: (state.settings.warp && state.settings.warp.endpoint) || "162.159.192.1:2408"
+      };
+      audit(state, actor, "warp.generated", `Auto WARP account (${reserved})`);
+      await store.save(state, ctx);
+      return json({ ok: true, warp: state.settings.warp, exp: buildWarpExports(state.settings, null) });
+    } catch (e) {
+      return json({ error: e && e.message ? e.message : "WARP auto-generation failed" }, 500);
+    }
+  }
+  if (path === "/api/speedtest/down" && method === "GET") {
+    const sizeKb = clamp(Number(url.searchParams.get("kb")) || 1024, 64, 4096);
+    const chunk = new Uint8Array(65536);
+    for (let i = 0; i < chunk.length; i += 257) chunk[i] = i & 255;
+    let remaining = sizeKb * 1024;
+    const stream = new ReadableStream({
+      pull(controller) {
+        if (remaining <= 0) {
+          controller.close();
+          return;
+        }
+        const n = Math.min(remaining, chunk.length);
+        controller.enqueue(n === chunk.length ? chunk : chunk.subarray(0, n));
+        remaining -= n;
+      }
+    });
+    return new Response(stream, {
+      status: 200,
+      headers: {
+        "content-type": "application/octet-stream",
+        "cache-control": "no-store, no-transform"
+      }
+    });
+  }
+  if (path === "/api/tools/ping-host" && method === "POST") {
+    const body = await readBody(request);
+    const host = String(body.host || "").trim();
+    const port = clamp(Number(body.port) || 443, 1, 65535);
+    if (!host) return json({ error: "Host is required" }, 400);
+    const t0 = Date.now();
+    try {
+      const sock = connect({ hostname: host, port });
+      await Promise.race([
+        sock.opened,
+        new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 3500))
+      ]);
+      try { sock.close(); } catch {}
+      return json({ ok: true, reachable: true, host, port, ping_ms: Math.max(1, Date.now() - t0) });
+    } catch (e) {
+      return json({ ok: true, reachable: false, host, port, ping_ms: 0, error: e && e.message ? e.message : "unreachable" });
+    }
   }
   if (path === "/api/hosts/sync-domain" && method === "POST") {
     const liveHost = url.hostname;
@@ -3969,6 +4124,443 @@ svg { display: block; }
   .kv { grid-template-columns: 1fr; gap: 4px; }
   .kv .k { font-size: 11.5px; }
 }
+
+
+/* ============================================================================
+   PASARGUARD EDGE v7 APEX — HOLO GLASS CYBER-LUXURY DESIGN SYSTEM (5 SKINS)
+   ============================================================================ */
+:root,
+[data-skin="gold"] {
+  --background: #050711;
+  --sidebar: rgba(8, 12, 24, 0.78);
+  --card: rgba(12, 17, 32, 0.68);
+  --elevated: rgba(20, 28, 50, 0.72);
+  --elevated-2: rgba(28, 39, 68, 0.82);
+  --border: rgba(148, 163, 184, 0.14);
+  --border-strong: rgba(245, 158, 11, 0.36);
+  --fg: #f8fafc;
+  --fg-soft: #e2e8f0;
+  --muted: #94a3b8;
+  --muted-2: #64748b;
+  --primary: #f59e0b;
+  --primary-hover: #fbbf24;
+  --accent-a: #f59e0b;
+  --accent-b: #0ea5e9;
+  --accent-c: #a855f7;
+  --primary-soft: rgba(245, 158, 11, 0.14);
+  --ring: rgba(245, 158, 11, 0.35);
+  --orb-1: rgba(245, 158, 11, 0.18);
+  --orb-2: rgba(14, 165, 233, 0.17);
+  --orb-3: rgba(168, 85, 247, 0.14);
+  --radius: 15px;
+  --shadow: 0 24px 64px rgba(0, 0, 0, 0.58);
+}
+
+[data-skin="cyber"] {
+  --background: #040614;
+  --sidebar: rgba(7, 10, 28, 0.80);
+  --card: rgba(11, 16, 38, 0.70);
+  --elevated: rgba(18, 25, 56, 0.76);
+  --elevated-2: rgba(26, 35, 76, 0.85);
+  --border: rgba(56, 189, 248, 0.16);
+  --border-strong: rgba(56, 189, 248, 0.42);
+  --primary: #06b6d4;
+  --primary-hover: #22d3ee;
+  --accent-a: #06b6d4;
+  --accent-b: #ec4899;
+  --accent-c: #8b5cf6;
+  --primary-soft: rgba(6, 182, 212, 0.15);
+  --ring: rgba(6, 182, 212, 0.36);
+  --orb-1: rgba(6, 182, 212, 0.22);
+  --orb-2: rgba(236, 72, 153, 0.16);
+  --orb-3: rgba(139, 92, 246, 0.16);
+}
+
+[data-skin="emerald"] {
+  --background: #030b09;
+  --sidebar: rgba(6, 18, 15, 0.80);
+  --card: rgba(9, 24, 20, 0.72);
+  --elevated: rgba(14, 36, 30, 0.76);
+  --elevated-2: rgba(20, 48, 40, 0.86);
+  --border: rgba(52, 211, 153, 0.15);
+  --border-strong: rgba(16, 185, 129, 0.42);
+  --primary: #10b981;
+  --primary-hover: #34d399;
+  --accent-a: #10b981;
+  --accent-b: #06b6d4;
+  --accent-c: #84cc16;
+  --primary-soft: rgba(16, 185, 129, 0.15);
+  --ring: rgba(16, 185, 129, 0.35);
+  --orb-1: rgba(16, 185, 129, 0.20);
+  --orb-2: rgba(6, 182, 212, 0.14);
+  --orb-3: rgba(132, 204, 22, 0.11);
+}
+
+[data-skin="violet"] {
+  --background: #070514;
+  --sidebar: rgba(13, 9, 28, 0.80);
+  --card: rgba(18, 13, 38, 0.72);
+  --elevated: rgba(28, 20, 56, 0.76);
+  --elevated-2: rgba(38, 28, 74, 0.85);
+  --border: rgba(168, 85, 247, 0.16);
+  --border-strong: rgba(168, 85, 247, 0.42);
+  --primary: #8b5cf6;
+  --primary-hover: #a78bfa;
+  --accent-a: #8b5cf6;
+  --accent-b: #f43f5e;
+  --accent-c: #38bdf8;
+  --primary-soft: rgba(139, 92, 246, 0.16);
+  --ring: rgba(139, 92, 246, 0.36);
+  --orb-1: rgba(139, 92, 246, 0.22);
+  --orb-2: rgba(244, 63, 94, 0.15);
+  --orb-3: rgba(56, 189, 248, 0.14);
+}
+
+[data-theme="light"],
+[data-skin="light"] {
+  --background: #f1f5f9;
+  --sidebar: rgba(255, 255, 255, 0.84);
+  --card: rgba(255, 255, 255, 0.86);
+  --elevated: rgba(241, 245, 249, 0.90);
+  --elevated-2: rgba(226, 232, 240, 0.94);
+  --border: rgba(15, 23, 42, 0.09);
+  --border-strong: rgba(59, 130, 246, 0.32);
+  --fg: #0f172a;
+  --fg-soft: #334155;
+  --muted: #64748b;
+  --muted-2: #94a3b8;
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+  --accent-a: #2563eb;
+  --accent-b: #7c3aed;
+  --accent-c: #0ea5e9;
+  --primary-soft: rgba(37, 99, 235, 0.11);
+  --ring: rgba(37, 99, 235, 0.25);
+  --orb-1: rgba(59, 130, 246, 0.10);
+  --orb-2: rgba(168, 85, 247, 0.09);
+  --orb-3: rgba(245, 158, 11, 0.08);
+  --shadow: 0 20px 48px rgba(15, 23, 42, 0.09);
+  color-scheme: light;
+}
+
+body {
+  position: relative;
+  overflow-x: hidden;
+  background-color: var(--background);
+  background-image:
+    radial-gradient(850px 520px at 8% -8%, var(--orb-1), transparent 62%),
+    radial-gradient(780px 480px at 94% 6%, var(--orb-2), transparent 60%),
+    radial-gradient(680px 520px at 52% 105%, var(--orb-3), transparent 62%),
+    linear-gradient(to right, rgba(148, 163, 184, 0.032) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.032) 1px, transparent 1px);
+  background-size: auto, auto, auto, 48px 48px, 48px 48px;
+  background-attachment: fixed;
+}
+
+.sidebar {
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  box-shadow: 0 0 40px rgba(0, 0, 0, 0.28);
+}
+
+.brand {
+  position: relative;
+  padding: 18px 16px 16px;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(180deg, rgba(255,255,255,0.03), transparent);
+}
+.brand-mark {
+  filter: drop-shadow(0 0 12px var(--primary-soft));
+  transition: transform 0.35s cubic-bezier(.2,.8,.2,1);
+}
+.brand:hover .brand-mark { transform: scale(1.07) rotate(-3deg); }
+.brand-name {
+  background: linear-gradient(90deg, var(--fg), var(--accent-a));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-weight: 800;
+  font-size: 16px;
+}
+.brand-version {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  color: var(--accent-b);
+}
+.brand-version::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 99px;
+  background: #22c55e;
+  box-shadow: 0 0 8px #22c55e;
+  animation: pgPulse 2s infinite;
+}
+
+.nav-item {
+  border-radius: 10px;
+  margin-bottom: 2px;
+  transition: all 0.18s cubic-bezier(.2,.8,.2,1);
+}
+.nav-item:hover {
+  transform: translateX(2px);
+  background: var(--elevated);
+}
+[dir="rtl"] .nav-item:hover { transform: translateX(-2px); }
+.nav-item.active {
+  background: linear-gradient(135deg, var(--primary-soft), rgba(56, 189, 248, 0.08));
+  border: 1px solid var(--border-strong);
+  color: var(--fg);
+  font-weight: 650;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+}
+.nav-item.active svg { color: var(--primary); opacity: 1; }
+.nav-item.active::before {
+  background: linear-gradient(180deg, var(--accent-a), var(--accent-b));
+  width: 3.5px;
+  box-shadow: 0 0 12px var(--primary);
+}
+
+.topbar {
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  background: rgba(5, 7, 17, 0.45);
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 14px;
+}
+[data-skin="light"] .topbar,
+[data-theme="light"] .topbar { background: rgba(255, 255, 255, 0.65); }
+
+.page-title {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  background: linear-gradient(95deg, var(--fg) 30%, var(--accent-a) 120%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.card, .stat-card {
+  background: var(--card);
+  backdrop-filter: blur(18px) saturate(155%);
+  -webkit-backdrop-filter: blur(18px) saturate(155%);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.22s cubic-bezier(.2,.8,.2,1), border-color 0.22s ease, box-shadow 0.22s ease;
+  animation: pgFadeUp 0.28s ease both;
+}
+.card::before, .stat-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.22), transparent);
+  pointer-events: none;
+}
+.stat-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--border-strong);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.34), 0 0 0 1px var(--primary-soft);
+}
+.stat-card .stat-top svg {
+  color: var(--primary);
+  filter: drop-shadow(0 0 8px var(--primary-soft));
+}
+.stat-value {
+  font-size: 32px;
+  font-weight: 850;
+  background: linear-gradient(120deg, var(--fg) 40%, var(--accent-a));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.btn {
+  border-radius: 10px;
+  transition: all 0.18s cubic-bezier(.2,.8,.2,1);
+}
+.btn-primary {
+  background: linear-gradient(135deg, var(--accent-a), var(--accent-b));
+  border: none;
+  color: #ffffff;
+  font-weight: 650;
+  box-shadow: 0 8px 24px -6px var(--ring);
+}
+.btn-primary:hover {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+  box-shadow: 0 12px 28px -6px var(--ring);
+}
+.btn-danger {
+  background: linear-gradient(135deg, #ef4444, #be123c);
+  border: none;
+}
+
+.dialog {
+  background: var(--card);
+  backdrop-filter: blur(26px) saturate(180%);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  border: 1px solid var(--border-strong);
+  border-radius: 18px;
+  box-shadow: 0 32px 90px rgba(0, 0, 0, 0.72), 0 0 40px var(--primary-soft);
+}
+.dialog-backdrop {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.progress { height: 7px; background: rgba(148, 163, 184, 0.14); }
+.progress > span {
+  background: linear-gradient(90deg, var(--accent-a), var(--accent-b));
+  box-shadow: 0 0 12px var(--ring);
+}
+
+.cmd-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--elevated);
+  color: var(--muted);
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+.cmd-trigger:hover {
+  border-color: var(--border-strong);
+  color: var(--fg);
+  box-shadow: 0 0 16px var(--primary-soft);
+}
+.cmd-kbd {
+  font-size: 10.5px;
+  font-family: ui-monospace, monospace;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: var(--fg-soft);
+}
+
+.skin-dots {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--elevated);
+}
+.skin-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 99px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+  padding: 0;
+}
+.skin-dot:hover { transform: scale(1.18); }
+.skin-dot.active {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2px var(--primary), 0 0 12px var(--primary);
+  transform: scale(1.12);
+}
+
+.cmd-list { display: flex; flex-direction: column; gap: 4px; max-height: 360px; overflow-y: auto; margin-top: 10px; }
+.cmd-item {
+  display: flex; align-items: center; gap: 11px; width: 100%; padding: 10px 12px;
+  border-radius: 10px; border: 1px solid transparent; background: transparent;
+  text-align: start; cursor: pointer; transition: all 0.14s ease;
+}
+.cmd-item:hover { background: var(--elevated); border-color: var(--border-strong); }
+.cmd-item svg { width: 16px; height: 16px; color: var(--primary); flex-shrink: 0; }
+.cmd-item .cmd-meta { flex: 1; min-width: 0; }
+.cmd-item .cmd-meta strong { display: block; font-size: 13px; color: var(--fg); }
+.cmd-item .cmd-meta span { font-size: 11.5px; color: var(--muted); }
+
+/* ULTRA LOGIN GLOW-UP */
+.login-page {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(640px 440px at 20% 15%, rgba(245, 158, 11, 0.22), transparent 62%),
+    radial-gradient(600px 440px at 84% 80%, rgba(14, 165, 233, 0.22), transparent 62%),
+    radial-gradient(500px 400px at 60% 10%, rgba(168, 85, 247, 0.16), transparent 60%),
+    #040611;
+}
+.login-card {
+  position: relative;
+  max-width: 420px;
+  padding: 32px 28px;
+  background: rgba(11, 16, 32, 0.78);
+  backdrop-filter: blur(26px) saturate(170%);
+  -webkit-backdrop-filter: blur(26px) saturate(170%);
+  border: 1px solid rgba(245, 158, 11, 0.32);
+  border-radius: 22px;
+  box-shadow: 0 32px 90px rgba(0, 0, 0, 0.72), 0 0 50px rgba(245, 158, 11, 0.12);
+  animation: pgFadeUp 0.45s cubic-bezier(.2,.8,.2,1) both;
+}
+.login-halo {
+  width: 84px;
+  height: 84px;
+  border-radius: 99px;
+  display: grid;
+  place-items: center;
+  position: relative;
+  background: radial-gradient(circle, rgba(245,158,11,0.18), rgba(14,165,233,0.06));
+  border: 1px solid rgba(245,158,11,0.35);
+  box-shadow: 0 0 36px rgba(245,158,11,0.22);
+}
+.login-halo::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 99px;
+  border: 1.5px dashed rgba(56, 189, 248, 0.45);
+  animation: pgSpin 18s linear infinite;
+}
+.login-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 12px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #7dd3fc;
+  background: rgba(14, 165, 233, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.32);
+}
+.login-pill i {
+  width: 7px; height: 7px; border-radius: 99px; background: #22c55e;
+  box-shadow: 0 0 10px #22c55e; animation: pgPulse 1.8s infinite;
+}
+.pass-wrap { position: relative; }
+.pass-wrap .input { padding-inline-end: 38px; width: 100%; }
+.pass-eye {
+  position: absolute; inset-inline-end: 8px; top: 50%; transform: translateY(-50%);
+  width: 28px; height: 28px; display: grid; place-items: center;
+  border: none; background: transparent; color: var(--muted); cursor: pointer; border-radius: 7px;
+}
+.pass-eye:hover { color: var(--fg); background: var(--elevated); }
+
+@media (max-width: 760px) {
+  .cmd-trigger span { display: none; }
+  .skin-dots { display: none; }
+}
+
+@keyframes pgPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.86); } }
+@keyframes pgSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes pgFadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 `;
 
 // src/ui/fonts.js
@@ -4006,9 +4598,10 @@ function renderLogin({ settings, lang = "en", theme = "dark", error = "" }) {
   const body = `<div class="login-page">
     <div class="login-card">
       <div class="login-brand">
-        <span style="color:var(--fg)">${LOGO}</span>
-        <h1>${settings.panelName || "PasarGuard"}</h1>
-        <p>${fa ? "\u0628\u0631\u0627\u06CC \u0627\u062F\u0627\u0645\u0647 \u0648\u0627\u0631\u062F \u0634\u0648\u06CC\u062F" : "Sign in to the dashboard"}</p>
+        <span class="login-pill"><i></i>EDGE APEX v7 • ONLINE</span>
+        <div class="login-halo"><span style="color:var(--fg)">${LOGO}</span></div>
+        <h1 style="background:linear-gradient(90deg,#ffffff,#fbbf24);-webkit-background-clip:text;background-clip:text;color:transparent;font-size:23px;font-weight:850">${settings.panelName || "PasarGuard"}</h1>
+        <p>${fa ? "\u0648\u0631\u0648\u062F \u0628\u0647 \u067E\u0646\u0644 \u0645\u062F\u06CC\u0631\u06CC\u062A \u067E\u0627\u0633\u0627\u0631\u06AF\u0627\u0631\u062F" : "Sign in to the command center"}</p>
       </div>
       <form class="login-form" id="loginForm" autocomplete="on">
         <div class="field">
@@ -4017,7 +4610,7 @@ function renderLogin({ settings, lang = "en", theme = "dark", error = "" }) {
         </div>
         <div class="field">
           <label class="label" for="password">${fa ? "\u0631\u0645\u0632 \u0639\u0628\u0648\u0631" : "Password"}</label>
-          <input class="input" id="password" name="password" type="password" autocomplete="current-password" placeholder="\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022" required>
+          <div class="pass-wrap"><input class="input" id="password" name="password" type="password" autocomplete="current-password" placeholder="\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022" required><button type="button" class="pass-eye" id="togglePassEye" title="Show/Hide"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
         </div>
         <div class="login-error ${error ? "show" : ""}" id="loginError">${error || ""}</div>
         <button class="btn btn-primary" type="submit" id="loginBtn">${fa ? "\u0648\u0631\u0648\u062F \u0628\u0647 \u067E\u0646\u0644" : "Sign in"}</button>
@@ -4061,9 +4654,12 @@ function renderLogin({ settings, lang = "en", theme = "dark", error = "" }) {
         button.textContent = ${JSON.stringify(fa ? "\u0648\u0631\u0648\u062F \u0628\u0647 \u067E\u0646\u0644" : "Sign in")};
       }
     });
+    const eye = document.getElementById("togglePassEye");
+    const pwd = document.getElementById("password");
+    if (eye && pwd) eye.addEventListener("click", () => { pwd.type = pwd.type === "password" ? "text" : "password"; });
   })();
   </script>`;
-  return documentShell({ lang, theme, title: `${settings.panelName || "PasarGuard"} \xB7 Sign in`, body });
+  return documentShell({ lang, theme, title: `${settings.panelName || "PasarGuard"} · Sign in`, body });
 }
 function renderDashboardShell({ settings, admin, lang = "en", theme = "dark" }) {
   const boot = { settings: { ...settings, language: lang, theme, sessionSecret: void 0 }, admin };
@@ -4136,9 +4732,9 @@ function renderSubPage({ user, links, settings, series, subUrl }) {
 <style>
 ${FONT_CSS}
 :root{
-  --bg:#0b0b0d; --panel:#101014; --card:#121216; --card-2:#17171c; --border:#242429;
-  --fg:#f4f4f5; --muted:#9b9ba3; --green:#22c55e; --green-soft:#0f2e1c; --blue:#3b82f6;
-  --amber:#f59e0b; --red:#ef4444; --gray:#71717a;
+  --bg:#050711; --panel:rgba(12,17,32,.78); --card:rgba(14,20,38,.74); --card-2:rgba(24,33,58,.82); --border:rgba(148,163,184,.16);
+  --fg:#f8fafc; --muted:#94a3b8; --green:#22c55e; --green-soft:rgba(34,197,94,.16); --blue:#38bdf8;
+  --amber:#f59e0b; --red:#ef4444; --gray:#64748b;
 }
 [data-theme="light"]{
   --bg:#f6f7f9; --panel:#ffffff; --card:#ffffff; --card-2:#f1f5f9; --border:#e2e8f0;
@@ -4149,9 +4745,11 @@ ${FONT_CSS}
 html,body{margin:0;padding:0}
 body{
   background:
-    radial-gradient(900px 500px at 85% -10%, rgba(34,197,94,.06), transparent 60%),
-    linear-gradient(to right, rgba(255,255,255,.028) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255,255,255,.028) 1px, transparent 1px),
+    radial-gradient(920px 540px at 12% -6%, rgba(245,158,11,.18), transparent 62%),
+    radial-gradient(840px 500px at 90% 4%, rgba(56,189,248,.18), transparent 60%),
+    radial-gradient(700px 480px at 50% 100%, rgba(168,85,247,.14), transparent 60%),
+    linear-gradient(to right, rgba(148,163,184,.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148,163,184,.035) 1px, transparent 1px),
     var(--bg);
   background-size:auto, 56px 56px, 56px 56px, auto;
   color:var(--fg);
@@ -4332,6 +4930,16 @@ footer a:hover{text-decoration:underline}
           <button class="icon-btn" style="width:auto;padding:0 10px;font-size:12px;gap:6px;display:inline-flex" data-copy="${escapeHtml(subUrl || "")}">${lang === "fa" ? "\u06A9\u067E\u06CC \u0644\u06CC\u0646\u06A9 \u0627\u0634\u062A\u0631\u0627\u06A9" : "Copy Sub"}</button>
           <button class="icon-btn" style="width:auto;padding:0 10px;font-size:12px;gap:6px;display:inline-flex" data-qr="${escapeHtml(subUrl || "")}" data-qr-title="Subscription URL">QR</button>
         </div>
+      </div>
+      ${settings.subNotice ? `<div style="margin:0 0 14px;padding:12px 14px;border-radius:12px;border:1px solid rgba(56,189,248,.38);background:rgba(14,165,233,.10);color:var(--fg);font-size:13px;line-height:1.65">📢 ${escapeHtml(settings.subNotice)}</div>` : ""}
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px;padding:12px;border-radius:14px;border:1px solid rgba(245,158,11,.28);background:linear-gradient(135deg,rgba(245,158,11,.09),rgba(56,189,248,.08))">
+        <a class="icon-btn" style="width:auto;padding:0 12px;font-size:12px;font-weight:600;background:linear-gradient(135deg,#f59e0b,#0ea5e9);border:none;color:#fff;text-decoration:none" href="v2rayng://install-config?url=${encodeURIComponent(subUrl)}">⚡ v2rayNG</a>
+        <a class="icon-btn" style="width:auto;padding:0 12px;font-size:12px;font-weight:600;text-decoration:none" href="hiddify://import/${encodeURIComponent(subUrl)}#${encodeURIComponent(user.username)}">🚀 Hiddify</a>
+        <a class="icon-btn" style="width:auto;padding:0 12px;font-size:12px;font-weight:600;text-decoration:none" href="streisand://import/${encodeURIComponent(subUrl)}">📱 Streisand</a>
+        <a class="icon-btn" style="width:auto;padding:0 12px;font-size:12px;font-weight:600;text-decoration:none" href="clash://install-config?url=${encodeURIComponent(subUrl + "/clash")}">🛡️ Clash</a>
+        <button class="icon-btn" style="width:auto;padding:0 12px;font-size:12px;font-weight:600" data-copy="${escapeHtml(subUrl + "/singbox")}">Sing-box</button>
+        <button class="icon-btn" style="width:auto;padding:0 12px;font-size:12px;font-weight:600" data-copy="${escapeHtml(subUrl + "/fragment")}">Fragment</button>
+        <button class="icon-btn" style="width:auto;padding:0 12px;font-size:12px;font-weight:600" data-copy="${escapeHtml(subUrl + "/warp")}">🔥 WARP</button>
       </div>
       ${linkRows || `<div style="color:var(--muted);font-size:13px">${lang === "fa" ? "\u0647\u06CC\u0686 \u0644\u06CC\u0646\u06A9\u06CC \u0645\u0648\u062C\u0648\u062F \u0646\u06CC\u0633\u062A" : "No configuration links available"}</div>`}
     </section>
@@ -4663,12 +5271,30 @@ var app_client_default = [
   "    page: \"dashboard\",",
   "    lang: boot.settings && boot.settings.language === \"fa\" ? \"fa\" : \"en\",",
   "    theme: localStorage.getItem(\"pg_theme\") || (boot.settings && boot.settings.theme) || \"dark\",",
+  "    skin: localStorage.getItem(\"pg_skin\") || \"gold\",",
   "    range: \"7d\",",
   "    statsRange: \"7d\",",
   "    userQuery: { search: \"\", status: \"\", sort: \"created_desc\", page: 1, limit: 10 },",
   "    cache: {},",
   "  };",
   "  const isFa = () => state.lang === \"fa\";",
+  "  const SKINS = [",
+  "    { key: \"gold\", name: \"Cosmic Gold\", color: \"linear-gradient(135deg,#f59e0b,#0ea5e9)\", theme: \"dark\" },",
+  "    { key: \"cyber\", name: \"Cyber Neon\", color: \"linear-gradient(135deg,#06b6d4,#ec4899)\", theme: \"dark\" },",
+  "    { key: \"emerald\", name: \"Emerald Matrix\", color: \"linear-gradient(135deg,#10b981,#84cc16)\", theme: \"dark\" },",
+  "    { key: \"violet\", name: \"Royal Amethyst\", color: \"linear-gradient(135deg,#8b5cf6,#f43f5e)\", theme: \"dark\" },",
+  "    { key: \"light\", name: \"Porcelain Glass\", color: \"linear-gradient(135deg,#f8fafc,#93c5fd)\", theme: \"light\" },",
+  "  ];",
+  "  function applySkin(skinKey) {",
+  "    const found = SKINS.find((s) => s.key === skinKey) || SKINS[0];",
+  "    state.skin = found.key;",
+  "    state.theme = found.theme;",
+  "    document.documentElement.dataset.skin = found.key;",
+  "    document.documentElement.dataset.theme = found.theme;",
+  "    localStorage.setItem(\"pg_skin\", found.key);",
+  "    localStorage.setItem(\"pg_theme\", found.theme);",
+  "  }",
+  "  applySkin(state.skin);",
   "",
   "const QR = (() => {",
   "  const EXP = new Uint8Array(512), LOG = new Uint8Array(256);",
@@ -5153,7 +5779,9 @@ var app_client_default = [
   "  }",
   "",
   "  function themeActions() {",
-  "    return `<button class=\"btn btn-icon btn-ghost\" data-act=\"theme\" title=\"Theme\">${icon(state.theme === \"dark\" ? \"sun\" : \"moon\")}</button>",
+  "    const dots = SKINS.map((s) => `<button class=\"skin-dot ${state.skin === s.key ? \"active\" : \"\"}\" style=\"background:${s.color}\" data-act=\"set-skin\" data-skin=\"${s.key}\" title=\"${s.name}\"></button>`).join(\"\");",
+  "    return `<button class=\"cmd-trigger\" data-act=\"open-cmd\" title=\"Command Palette (Ctrl+K)\">${icon(\"search\", 14)}<span>${L(\"Quick Jump...\", \"\u062c\u0633\u062a\u062c\u0648\u06cc \u0633\u0631\u06cc\u0639...\")}</span><span class=\"cmd-kbd\">Ctrl K</span></button>",
+  "      <div class=\"skin-dots\" title=\"${L(\"Switch Luxury Skin\", \"\u062a\u063a\u06cc\u06cc\u0631 \u062a\u0645 \u06af\u0631\u0627\u0641\u06cc\u06a9\u06cc\")}\">${dots}</div>",
   "      <button class=\"btn btn-sm btn-ghost\" data-act=\"lang\" title=\"Language\">${isFa() ? \"EN\" : \"FA\"}</button>`;",
   "  }",
   "",
@@ -5166,10 +5794,75 @@ var app_client_default = [
   "  }",
   "",
   "  async function loadDashboard() {",
-  "    const data = await api(\"/api/overview\");",
+  "    const [data, pxResp] = await Promise.all([api(\"/api/overview\"), api(\"/api/proxies\").catch(() => ({ proxies: [] }))]);",
   "    state.cache.counts = data.users;",
   "    state.cache.overview = data;",
+  "    state.cache.proxies = pxResp.proxies || [];",
   "    return data;",
+  "  }",
+  "",
+  "  function renderLiveTopologyCard() {",
+  "    const cleanIps = (state.settings && state.settings.scanner && state.settings.scanner.cleanIps) || [];",
+  "    const proxies = (state.cache.proxies || []).filter((p) => p.enabled !== false).slice(0, 4);",
+  "    const topIp = cleanIps.length ? cleanIps[0].ip : location.hostname;",
+  "    const topLat = cleanIps.length && cleanIps[0].latency ? `${cleanIps[0].latency} ms` : \"0-RTT\";",
+  "    const exits = proxies.length ? proxies : [",
+  "      { flag: \"\ud83c\udde9\ud83c\uddea\", name: \"Germany\", latency: 0, protocol: \"proxyip\" },",
+  "      { flag: \"\ud83c\uddf3\ud83c\uddf1\", name: \"Netherlands\", latency: 0, protocol: \"proxyip\" },",
+  "      { flag: \"\ud83c\uddfa\ud83c\uddf8\", name: \"United States\", latency: 0, protocol: \"proxyip\" }",
+  "    ];",
+  "    const yPositions = exits.length === 1 ? [110] : exits.length === 2 ? [62, 158] : exits.length === 3 ? [42, 110, 178] : [30, 84, 138, 192];",
+  "    const exitSvg = exits.map((p, i) => {",
+  "      const y = yPositions[i] || 110;",
+  "      const delay = (i * 0.45).toFixed(2);",
+  "      const col = p.status === \"online\" || p.working ? \"#22c55e\" : \"#38bdf8\";",
+  "      return `",
+  "        <path d=\"M 465 110 C 560 110, 585 ${y}, 678 ${y}\" fill=\"none\" stroke=\"${col}\" stroke-opacity=\"0.35\" stroke-width=\"2\" stroke-dasharray=\"5 5\"/>",
+  "        <circle r=\"3.8\" fill=\"${col}\"><animateMotion dur=\"2.2s\" begin=\"${delay}s\" repeatCount=\"indefinite\" path=\"M 465 110 C 560 110, 585 ${y}, 678 ${y}\"/></circle>",
+  "        <g transform=\"translate(682 ${y - 20})\">",
+  "          <rect width=\"206\" height=\"40\" rx=\"11\" fill=\"rgba(15,23,42,0.85)\" stroke=\"${col}\" stroke-opacity=\"0.45\"/>",
+  "          <text x=\"14\" y=\"25\" font-size=\"16\">${esc(p.flag || \"\ud83c\udf10\")}</text>",
+  "          <text x=\"40\" y=\"18\" fill=\"#f8fafc\" font-size=\"12\" font-weight=\"700\" font-family=\"Segoe UI,sans-serif\">${esc((p.name || p.host || \"Exit\").slice(0, 16))}</text>",
+  "          <text x=\"40\" y=\"32\" fill=\"#94a3b8\" font-size=\"10.5\" font-family=\"Consolas,monospace\">${esc(String(p.protocol || p.type || \"edge\").toUpperCase())}${p.latency ? ` \u00b7 ${p.latency}ms` : \"\"}</text>",
+  "        </g>`;",
+  "    }).join(\"\");",
+  "",
+  "    return `<div class=\"card\">",
+  "      <div class=\"card-head\">",
+  "        <div class=\"row\" style=\"gap:8px\">",
+  "          ${icon(\"globe\", 16)}",
+  "          <h3>${L(\"Live Edge Traffic Topology\", \"\u0646\u0642\u0634\u0647 \u0632\u0646\u062f\u0647 \u0645\u0633\u06cc\u0631\u06cc\u0627\u0628\u06cc \u0644\u0628\u0647 \u06a9\u0644\u0648\u062f\u0641\u0644\u0631\")}</h3>",
+  "        </div>",
+  "        <div class=\"row\" style=\"gap:6px;flex-wrap:wrap\">",
+  "          <span class=\"chip green\">\u26a1 VLESS / Trojan 0-RTT</span>",
+  "          <button class=\"btn btn-sm\" data-act=\"nav\" data-page=\"scanner\">${icon(\"radar\", 12)} ${L(\"Scanner\", \"\u0627\u0633\u06a9\u0646\u0631\")}</button>",
+  "          <button class=\"btn btn-sm\" data-act=\"nav\" data-page=\"proxies\">${icon(\"compass\", 12)} ${L(\"Proxies\", \"\u067e\u0631\u0648\u06a9\u0633\u06cc\u200c\u0647\u0627\")}</button>",
+  "        </div>",
+  "      </div>",
+  "      <div class=\"card-body\" style=\"padding:10px 14px 14px\">",
+  "        <svg viewBox=\"0 0 905 220\" style=\"width:100%;height:auto;max-height:220px;display:block\">",
+  "          <defs>",
+  "            <linearGradient id=\"topoCore\" x1=\"0%\" y1=\"0%\" x2=\"100%\" y2=\"100%\"><stop offset=\"0%\" stop-color=\"#f59e0b\"/><stop offset=\"100%\" stop-color=\"#0ea5e9\"/></linearGradient>",
+  "          </defs>",
+  "          <g transform=\"translate(16 68)\">",
+  "            <rect width=\"208\" height=\"84\" rx=\"14\" fill=\"rgba(15,23,42,0.86)\" stroke=\"#38bdf8\" stroke-opacity=\"0.45\"/>",
+  "            <text x=\"16\" y=\"26\" fill=\"#38bdf8\" font-size=\"10.5\" font-weight=\"700\" letter-spacing=\"1\" font-family=\"Segoe UI,sans-serif\">CLEAN IP ENTRY</text>",
+  "            <text x=\"16\" y=\"49\" fill=\"#ffffff\" font-size=\"13.5\" font-weight=\"700\" font-family=\"Consolas,monospace\">${esc(String(topIp).slice(0, 22))}</text>",
+  "            <text x=\"16\" y=\"69\" fill=\"#4ade80\" font-size=\"11\" font-family=\"Consolas,monospace\">${cleanIps.length || 1} Node(s) \u00b7 ${esc(topLat)}</text>",
+  "          </g>",
+  "          <path d=\"M 224 110 L 336 110\" stroke=\"#f59e0b\" stroke-opacity=\"0.5\" stroke-width=\"2.4\" stroke-dasharray=\"6 5\"/>",
+  "          <circle r=\"4.5\" fill=\"#fbbf24\"><animateMotion dur=\"1.5s\" repeatCount=\"indefinite\" path=\"M 224 110 L 336 110\"/></circle>",
+  "          <g transform=\"translate(340 52)\">",
+  "            <rect width=\"125\" height=\"116\" rx=\"18\" fill=\"rgba(17,24,39,0.94)\" stroke=\"url(#topoCore)\" stroke-width=\"2\"/>",
+  "            <circle cx=\"62\" cy=\"44\" r=\"24\" fill=\"rgba(245,158,11,0.14)\" stroke=\"#fbbf24\" stroke-opacity=\"0.45\"/>",
+  "            <text x=\"62\" y=\"50\" text-anchor=\"middle\" fill=\"#fbbf24\" font-size=\"18\" font-weight=\"800\">\u26a1</text>",
+  "            <text x=\"62\" y=\"86\" text-anchor=\"middle\" fill=\"#ffffff\" font-size=\"12\" font-weight=\"800\" font-family=\"Segoe UI,sans-serif\">EDGE CORE</text>",
+  "            <text x=\"62\" y=\"102\" text-anchor=\"middle\" fill=\"#7dd3fc\" font-size=\"10\" font-family=\"Consolas,monospace\">v7.0 APEX</text>",
+  "          </g>",
+  "          ${exitSvg}",
+  "        </svg>",
+  "      </div>",
+  "    </div>`;",
   "  }",
   "",
   "  function dashboardChart() {",
@@ -5230,6 +5923,8 @@ var app_client_default = [
   "          foot: `<span class=\"chip green\">${icon(\"activity\", 12)} ${L(\"live sessions\", \"\u0646\u0634\u0633\u062a \u0641\u0639\u0627\u0644\")}</span><span class=\"tiny muted\">${data.users.total} ${L(\"total users\", \"\u06a9\u0627\u0631\u0628\u0631 \u06a9\u0644\")}</span>`,",
   "        })}",
   "      </div>",
+  "",
+  "      ${renderLiveTopologyCard()}",
   "",
   "      <div class=\"two-col\">",
   "        <div class=\"card\">",
@@ -6129,6 +6824,19 @@ var app_client_default = [
   "          <div class=\"form-row\">",
   "            <div class=\"field\"><label class=\"label\">${L(\"Interval (ms)\", \"\u0641\u0627\u0635\u0644\u0647 \u0632\u0645\u0627\u0646\u06cc (ms)\")}</label><input class=\"input\" id=\"sFragInt\" value=\"${esc((settings.fragment && settings.fragment.interval) || \"10-20\")}\"></div>",
   "            <div class=\"field\"><label class=\"label\">${L(\"Fragment Export Endpoint\", \"\u0644\u06cc\u0646\u06a9 \u062e\u0631\u0648\u062c\u06cc Fragment\")}</label><input class=\"input mono\" readonly value=\"/sub/<token>/fragment\"></div>",
+  "          </div>",
+  "          <div class=\"field\">",
+  "            <label class=\"label tiny muted\">${L(\"1-Click ISP Anti-DPI Presets (Click to apply):\", \"\u067e\u0631\u06cc\u0633\u062a\u200c\u0647\u0627\u06cc \u0622\u0645\u0627\u062f\u0647 \u0636\u062f \u0641\u06cc\u0644\u062a\u0631\u06cc\u0646\u06af \u0627\u067e\u0631\u0627\u062a\u0648\u0631\u0647\u0627\u06cc \u0627\u06cc\u0631\u0627\u0646 (\u06a9\u0644\u06cc\u06a9 \u06a9\u0646\u06cc\u062f):\")}</label>",
+  "            <div class=\"row\" style=\"gap:6px;flex-wrap:wrap\">",
+  "              <button type=\"button\" class=\"btn btn-sm\" data-act=\"frag-preset\" data-pk=\"tlshello\" data-len=\"10-20\" data-int=\"10-20\">\ud83d\udcf1 \u0647\u0645\u0631\u0627\u0647 \u0627\u0648\u0644 (MCI)</button>",
+  "              <button type=\"button\" class=\"btn btn-sm\" data-act=\"frag-preset\" data-pk=\"tlshello\" data-len=\"20-40\" data-int=\"10-30\">\ud83d\udc9b \u0627\u06cc\u0631\u0627\u0646\u0633\u0644 (Irancell)</button>",
+  "              <button type=\"button\" class=\"btn btn-sm\" data-act=\"frag-preset\" data-pk=\"1-3\" data-len=\"5-15\" data-int=\"10-25\">\ud83c\udf10 \u0645\u062e\u0627\u0628\u0631\u0627\u062a (TCI)</button>",
+  "              <button type=\"button\" class=\"btn btn-sm\" data-act=\"frag-preset\" data-pk=\"tlshello\" data-len=\"40-80\" data-int=\"20-40\">\ud83d\ude80 \u0634\u0627\u062a\u0644 / \u0622\u0633\u06cc\u0627\u062a\u06a9</button>",
+  "            </div>",
+  "          </div>",
+  "          <div class=\"field\" style=\"margin-top:4px\">",
+  "            <label class=\"label\">${L(\"Customer Subscription Portal Announcement (Optional)\", \"\u0627\u0637\u0644\u0627\u0639\u06cc\u0647 \u0627\u062e\u062a\u0635\u0627\u0635\u06cc \u0631\u0648\u06cc \u0635\u0641\u062d\u0647 \u0627\u0634\u062a\u0631\u0627\u06a9 \u06a9\u0627\u0631\u0628\u0631\u0627\u0646 (\u0627\u062e\u062a\u06cc\u0627\u0631\u06cc)\")}</label>",
+  "            <input class=\"input\" id=\"sSubNotice\" value=\"${esc(settings.subNotice || \"\")}\" placeholder=\"${L(\"e.g. Update subscription if speed drops \u2022 Support @admin\", \"\u0645\u062b\u0644\u0627\u064b: \u062f\u0631 \u0635\u0648\u0631\u062a \u06a9\u0646\u062f\u06cc \u0644\u06cc\u0646\u06a9 \u0627\u0634\u062a\u0631\u0627\u06a9 \u0631\u0627 \u0622\u067e\u062f\u06cc\u062a \u06a9\u0646\u06cc\u062f \u2022 \u067e\u0634\u062a\u06cc\u0628\u0627\u0646\u06cc @admin\")}\">",
   "          </div>",
   "        </div>",
   "      </div>",
@@ -7259,7 +7967,7 @@ var app_client_default = [
   "        <div class=\"card\">",
   "          <div class=\"card-head\">",
   "            <h3>${L(\"WARP & AmneziaWG Pro Engine\", \"\u0645\u0648\u062a\u0648\u0631 \u0648\u0627\u0631\u067e \u067e\u0631\u0648 \u0648 AmneziaWG \u0636\u062f \u0641\u06cc\u0644\u062a\u0631\")}</h3>",
-  "            <span class=\"chip blue\">WireGuard + Noise</span>",
+  "            <button class=\"btn btn-sm btn-primary\" data-act=\"warp-auto-gen\">${icon(\"sparkles\", 13)} ${L(\"1-Click Auto Generate Real WARP\", \"\u0633\u0627\u062e\u062a \u062e\u0648\u062f\u06a9\u0627\u0631 \u0627\u06a9\u0627\u0646\u062a WARP \u0648\u0627\u0642\u0639\u06cc\")}</button>",
   "          </div>",
   "          <div class=\"card-body form-grid\">",
   "            <div class=\"form-row\">",
@@ -7381,6 +8089,41 @@ var app_client_default = [
   "          </div>",
   "",
   "          <div class=\"card\">",
+  "            <div class=\"card-head\">",
+  "              <h3>${L(\"Live Edge Speed & Jitter Test\", \"\u062a\u0633\u062a \u0633\u0631\u0639\u062a \u0648 \u067e\u06cc\u0646\u06af \u0632\u0646\u062f\u0647 \u06a9\u0644\u0648\u062f\u0641\u0644\u0631\")}</h3>",
+  "              <button class=\"btn btn-sm btn-primary\" data-act=\"run-edge-speed\">${icon(\"zap\", 13)} ${L(\"Run Speed Test\", \"\u0634\u0631\u0648\u0639 \u062a\u0633\u062a \u0633\u0631\u0639\u062a\")}</button>",
+  "            </div>",
+  "            <div class=\"card-body stack\" style=\"gap:10px\">",
+  "              <div class=\"three-col\" style=\"gap:10px\">",
+  "                <div style=\"padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--elevated);text-align:center\">",
+  "                  <div class=\"tiny muted\">${L(\"Download\", \"\u0633\u0631\u0639\u062a \u062f\u0627\u0646\u0644\u0648\u062f\")}</div>",
+  "                  <div class=\"mono\" id=\"stSpeedVal\" style=\"font-size:18px;font-weight:800;color:var(--primary);margin-top:3px\">\u2014</div>",
+  "                </div>",
+  "                <div style=\"padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--elevated);text-align:center\">",
+  "                  <div class=\"tiny muted\">${L(\"Ping\", \"\u067e\u06cc\u0646\u06af\")}</div>",
+  "                  <div class=\"mono\" id=\"stPingVal\" style=\"font-size:18px;font-weight:800;color:#4ade80;margin-top:3px\">\u2014</div>",
+  "                </div>",
+  "                <div style=\"padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--elevated);text-align:center\">",
+  "                  <div class=\"tiny muted\">${L(\"Jitter\", \"\u0646\u0648\u0633\u0627\u0646 (Jitter)\")}</div>",
+  "                  <div class=\"mono\" id=\"stJitterVal\" style=\"font-size:18px;font-weight:800;color:#38bdf8;margin-top:3px\">\u2014</div>",
+  "                </div>",
+  "              </div>",
+  "              <div class=\"progress\"><span id=\"stProgBar\" style=\"width:0%\"></span></div>",
+  "            </div>",
+  "          </div>",
+  "",
+  "          <div class=\"card\">",
+  "            <div class=\"card-head\">",
+  "              <h3>${L(\"Config URI Decoder & Host Ping\", \"\u0622\u0646\u0627\u0644\u06cc\u0632\u0648\u0631 \u06a9\u0627\u0646\u0641\u06cc\u06af (VLESS / Trojan / VMess)\")}</h3>",
+  "              <button class=\"btn btn-sm\" data-act=\"decode-uri\">${icon(\"search\", 13)} ${L(\"Decode & Ping\", \"\u0622\u0646\u0627\u0644\u06cc\u0632 \u0648 \u062a\u0633\u062a \u067e\u06cc\u0646\u06af\")}</button>",
+  "            </div>",
+  "            <div class=\"card-body stack\" style=\"gap:10px\">",
+  "              <input class=\"input mono\" id=\"uriDecodeInput\" placeholder=\"vless://...  or  trojan://...  or  vmess://...\">",
+  "              <div id=\"uriDecodeOut\" class=\"tiny muted\">${L(\"Paste any config link to inspect SNI, Host, Path, Fingerprint & test TCP reachability.\", \"\u0647\u0631 \u0644\u06cc\u0646\u06a9 \u06a9\u0627\u0646\u0641\u06cc\u06af\u06cc \u0631\u0627 Paste \u06a9\u0646\u06cc\u062f \u062a\u0627 SNI\u060c \u0647\u0627\u0633\u062a\u060c \u0645\u0633\u06cc\u0631\u060c \u0627\u062b\u0631\u0627\u0646\u06af\u0634\u062a \u0648 \u067e\u06cc\u0646\u06af TCP \u0622\u0646 \u0646\u0645\u0627\u06cc\u0634 \u062f\u0627\u062f\u0647 \u0634\u0648\u062f.\")}</div>",
+  "            </div>",
+  "          </div>",
+  "",
+  "          <div class=\"card\">",
   "            <div class=\"card-head\"><h3>${L(\"1-Click Account Maintenance\", \"\u067e\u0627\u06a9\u0633\u0627\u0632\u06cc \u0647\u0648\u0634\u0645\u0646\u062f \u062d\u0633\u0627\u0628\u200c\u0647\u0627\u06cc \u063a\u06cc\u0631\u0641\u0639\u0627\u0644\")}</h3></div>",
   "            <div class=\"card-body stack\">",
   "              <div class=\"tiny muted\">${L(\"Quickly remove expired or over-quota accounts to keep your KV database fast and tidy.\", \"\u062d\u0630\u0641 \u06cc\u06a9\u200c\u06a9\u0644\u06cc\u06a9 \u06a9\u0627\u0631\u0628\u0631\u0627\u0646 \u0645\u0646\u0642\u0636\u06cc \u06cc\u0627 \u062a\u0645\u0627\u0645\u200c\u062d\u062c\u0645 \u0628\u0631\u0627\u06cc \u0633\u0628\u06a9 \u0646\u06af\u0647 \u062f\u0627\u0634\u062a\u0646 \u062f\u06cc\u062a\u0627\u0628\u06cc\u0633.\")}</div>",
@@ -7435,6 +8178,72 @@ var app_client_default = [
   "    } catch (e) {",
   "      toast(e.message, \"error\");",
   "    }",
+  "  }",
+  "",
+  "",
+  "  async function openCommandPalette() {",
+  "    let users = (state.cache.users && state.cache.users.users) || [];",
+  "    if (!users.length) {",
+  "      try { users = (await api(\"/api/users?page=1&limit=40\")).users || []; } catch { users = []; }",
+  "    }",
+  "    const commands = [",
+  "      { id: \"act:create-user\", icon: \"plus\", title: L(\"Create New User\", \"\u0633\u0627\u062e\u062a \u06a9\u0627\u0631\u0628\u0631 \u062c\u062f\u06cc\u062f\"), sub: L(\"Issue VLESS/Trojan account with Proxy locations\", \"\u0627\u06cc\u062c\u0627\u062f \u0627\u06a9\u0627\u0646\u062a \u0628\u0627 \u0627\u0646\u062a\u062e\u0627\u0628 \u0644\u0648\u06a9\u06cc\u0634\u0646\"), run: () => openUserDialog(null) },",
+  "      { id: \"act:scan\", icon: \"radar\", title: L(\"Open Clean IP Scanner\", \"\u0628\u0627\u0632 \u06a9\u0631\u062f\u0646 \u0627\u0633\u06a9\u0646\u0631 \u0622\u06cc\u200c\u067e\u06cc \u062a\u0645\u06cc\u0632\"), sub: L(\"Scan & inject fastest Cloudflare Clean IPs\", \"\u0627\u0633\u06a9\u0646 \u0648 \u0627\u0641\u0632\u0648\u062f\u0646 \u0622\u06cc\u200c\u067e\u06cc \u062a\u0645\u06cc\u0632 \u0628\u0647 \u06a9\u0627\u0646\u0641\u06cc\u06af\"), run: () => { location.hash = \"#/scanner\"; } },",
+  "      { id: \"act:warp\", icon: \"flame\", title: L(\"Auto-Generate Real WARP Account\", \"\u0633\u0627\u062e\u062a \u062e\u0648\u062f\u06a9\u0627\u0631 \u0627\u06a9\u0627\u0646\u062a WARP \u0648\u0627\u0642\u0639\u06cc\"), sub: L(\"Create WireGuard + AmneziaWG keys in 1 click\", \"\u062a\u0648\u0644\u06cc\u062f \u06a9\u0644\u06cc\u062f \u0648\u0627\u0642\u0639\u06cc \u0648\u0627\u0631\u067e \u0628\u062f\u0648\u0646 wgcf\"), run: () => { location.hash = \"#/warp\"; } },",
+  "      { id: \"act:chbot\", icon: \"megaphone\", title: L(\"Open Telegram Channel Bot\", \"\u0628\u0627\u0632 \u06a9\u0631\u062f\u0646 \u0631\u0628\u0627\u062a \u0627\u062e\u062a\u0635\u0627\u0635\u06cc \u06a9\u0627\u0646\u0627\u0644\"), sub: L(\"Publish QR + Glass Buttons to channel\", \"\u0627\u0631\u0633\u0627\u0644 \u062e\u0648\u062f\u06a9\u0627\u0631 \u06a9\u0627\u0646\u0641\u06cc\u06af \u0628\u0647 \u06a9\u0627\u0646\u0627\u0644\"), run: () => { location.hash = \"#/channelbot\"; } },",
+  "      { id: \"act:px\", icon: \"compass\", title: L(\"External Proxy & Bulk Checker\", \"\u067e\u0631\u0648\u06a9\u0633\u06cc \u062e\u0627\u0631\u062c\u06cc \u0648 \u062a\u0633\u062a \u06af\u0631\u0648\u0647\u06cc\"), sub: L(\"Auto-detect SOCKS5 / HTTP / ProxyIP\", \"\u062a\u0633\u062a \u0627\u062a\u0635\u0627\u0644 \u0648 \u0627\u0641\u0632\u0648\u062f\u0646 \u067e\u0631\u0648\u06a9\u0633\u06cc \u062e\u0627\u0631\u062c\u06cc\"), run: () => { location.hash = \"#/proxies\"; } },",
+  "      ...NAV.map((n) => ({",
+  "        id: \"nav:\" + n.key,",
+  "        icon: n.icon,",
+  "        title: `${L(\"Go to\", \"\u0631\u0641\u062a\u0646 \u0628\u0647\")} ${isFa() ? n.labelFa : n.labelEn}`,",
+  "        sub: `#/${n.key}`,",
+  "        run: () => { location.hash = `#/${n.key}`; }",
+  "      })),",
+  "      ...SKINS.map((s) => ({",
+  "        id: \"skin:\" + s.key,",
+  "        icon: \"sparkles\",",
+  "        title: `${L(\"Theme Skin:\", \"\u062a\u063a\u06cc\u06cc\u0631 \u062a\u0645 \u0628\u0647\")} ${s.name}`,",
+  "        sub: L(\"Instant luxury visual theme\", \"\u0627\u0639\u0645\u0627\u0644 \u0641\u0648\u0631\u06cc \u067e\u0648\u0633\u062a\u0647 \u06af\u0631\u0627\u0641\u06cc\u06a9\u06cc\"),",
+  "        run: () => { applySkin(s.key); render(); }",
+  "      })),",
+  "      ...users.slice(0, 20).map((u) => ({",
+  "        id: \"usr:\" + u.id,",
+  "        icon: \"users\",",
+  "        title: `${L(\"User:\", \"\u06a9\u0627\u0631\u0628\u0631:\")} ${u.username}`,",
+  "        sub: `${u.status} \u00b7 ${formatBytes(u.usedTraffic || 0)}`,",
+  "        run: () => openUserLinks(u)",
+  "      }))",
+  "    ];",
+  "",
+  "    const body = `<div class=\"stack\" style=\"gap:8px\">",
+  "      <div class=\"search\" style=\"max-width:none\">${icon(\"search\")}<input class=\"input\" id=\"cmdSearchInput\" placeholder=\"${L(\"Type a command, page, theme, or username...\", \"\u0646\u0627\u0645 \u0635\u0641\u062d\u0647\u060c \u062f\u0633\u062a\u0648\u0631\u060c \u062a\u0645 \u06cc\u0627 \u0646\u0627\u0645 \u06a9\u0627\u0631\u0628\u0631 \u0631\u0627 \u062a\u0627\u06cc\u067e \u06a9\u0646\u06cc\u062f...\")}\" autofocus></div>",
+  "      <div class=\"cmd-list\" id=\"cmdResultsList\"></div>",
+  "    </div>`;",
+  "    const d = dialog({",
+  "      title: `${icon(\"sparkles\", 15)} ${L(\"Command Center (Ctrl+K)\", \"\u0645\u0631\u06a9\u0632 \u0641\u0631\u0645\u0627\u0646 \u0633\u0631\u06cc\u0639 (Ctrl+K)\")}`,",
+  "      body,",
+  "      narrow: false",
+  "    });",
+  "    const listEl = d.root.querySelector(\"#cmdResultsList\");",
+  "    const inputEl = d.root.querySelector(\"#cmdSearchInput\");",
+  "    const draw = () => {",
+  "      const q = (inputEl.value || \"\").trim().toLowerCase();",
+  "      const filtered = q ? commands.filter((c) => c.title.toLowerCase().includes(q) || c.sub.toLowerCase().includes(q)) : commands.slice(0, 12);",
+  "      listEl.innerHTML = filtered.slice(0, 14).map((c, idx) => `<button type=\"button\" class=\"cmd-item\" data-cmd-idx=\"${idx}\">",
+  "        ${icon(c.icon)}",
+  "        <div class=\"cmd-meta\"><strong>${esc(c.title)}</strong><span>${esc(c.sub)}</span></div>",
+  "      </button>`).join(\"\") || `<div class=\"empty\" style=\"padding:22px\">${L(\"No matching commands\", \"\u0645\u0648\u0631\u062f\u06cc \u067e\u06cc\u062f\u0627 \u0646\u0634\u062f\")}</div>`;",
+  "      listEl.querySelectorAll(\"[data-cmd-idx]\").forEach((btn) => {",
+  "        btn.addEventListener(\"click\", () => {",
+  "          const item = filtered[Number(btn.getAttribute(\"data-cmd-idx\"))];",
+  "          d.close();",
+  "          if (item && item.run) item.run();",
+  "        });",
+  "      });",
+  "    };",
+  "    inputEl.addEventListener(\"input\", draw);",
+  "    draw();",
+  "    setTimeout(() => inputEl.focus(), 30);",
   "  }",
   "",
   "  const PAGES = {",
@@ -7911,6 +8720,7 @@ var app_client_default = [
   "                length: q(\"#sFragLen\"),",
   "                interval: q(\"#sFragInt\")",
   "              },",
+  "              subNotice: q(\"#sSubNotice\"),",
   "              telegramBot: q(\"#sTgBot\"),",
   "              telegramChatId: q(\"#sTgChat\"),",
   "              telegramAlerts: {",
@@ -8435,6 +9245,110 @@ var app_client_default = [
   "        }",
   "        return;",
   "      }",
+  "      case \"set-skin\": {",
+  "        const sk = target.dataset.skin || \"gold\";",
+  "        applySkin(sk);",
+  "        render();",
+  "        return;",
+  "      }",
+  "      case \"open-cmd\":",
+  "        openCommandPalette();",
+  "        return;",
+  "      case \"frag-preset\": {",
+  "        const pk = document.getElementById(\"sFragPackets\");",
+  "        const ln = document.getElementById(\"sFragLen\");",
+  "        const iv = document.getElementById(\"sFragInt\");",
+  "        if (pk) pk.value = target.dataset.pk || \"tlshello\";",
+  "        if (ln) ln.value = target.dataset.len || \"10-20\";",
+  "        if (iv) iv.value = target.dataset.int || \"10-20\";",
+  "        toast(L(\"ISP Fragment preset loaded! Click Save settings.\", \"\u067e\u0631\u06cc\u0633\u062a \u0627\u067e\u0631\u0627\u062a\u0648\u0631 \u0627\u0639\u0645\u0627\u0644 \u0634\u062f\u061b \u0631\u0648\u06cc \u0630\u062e\u06cc\u0631\u0647 \u062a\u0646\u0638\u06cc\u0645\u0627\u062a \u0628\u0632\u0646\u06cc\u062f.\"));",
+  "        return;",
+  "      }",
+  "      case \"warp-auto-gen\": {",
+  "        toast(L(\"Registering real WARP account on Cloudflare...\", \"\u062f\u0631 \u062d\u0627\u0644 \u0633\u0627\u062e\u062a \u0627\u06a9\u0627\u0646\u062a \u0648\u0627\u0642\u0639\u06cc WARP \u0631\u0648\u06cc \u06a9\u0644\u0648\u062f\u0641\u0644\u0631...\"));",
+  "        try {",
+  "          const r = await api(\"/api/warp/generate\", { method: \"POST\", body: JSON.stringify({}) });",
+  "          state.settings.warp = r.warp;",
+  "          toast(L(`Real WARP account ready! Reserved: ${r.warp.reserved}`, `\u0627\u06a9\u0627\u0646\u062a \u0648\u0627\u0642\u0639\u06cc WARP \u0628\u0627 \u0645\u0648\u0641\u0642\u06cc\u062a \u0633\u0627\u062e\u062a\u0647 \u0634\u062f! (${r.warp.reserved})`));",
+  "          render();",
+  "        } catch (e) {",
+  "          toast(e.message, \"error\");",
+  "        }",
+  "        return;",
+  "      }",
+  "      case \"run-edge-speed\": {",
+  "        const sVal = document.getElementById(\"stSpeedVal\");",
+  "        const pVal = document.getElementById(\"stPingVal\");",
+  "        const jVal = document.getElementById(\"stJitterVal\");",
+  "        const bar = document.getElementById(\"stProgBar\");",
+  "        if (sVal) sVal.textContent = \"...\";",
+  "        if (pVal) pVal.textContent = \"...\";",
+  "        if (jVal) jVal.textContent = \"...\";",
+  "        if (bar) bar.style.width = \"15%\";",
+  "        try {",
+  "          const pings = [];",
+  "          for (let i = 0; i < 4; i++) {",
+  "            const t0 = performance.now();",
+  "            await fetch(\"/health?t=\" + Date.now() + i, { cache: \"no-store\" });",
+  "            pings.push(Math.round(performance.now() - t0));",
+  "            if (bar) bar.style.width = `${20 + i * 10}%`;",
+  "          }",
+  "          const avgPing = Math.round(pings.reduce((a, b) => a + b, 0) / pings.length);",
+  "          const jitter = Math.max(...pings) - Math.min(...pings);",
+  "          if (pVal) pVal.textContent = `${avgPing} ms`;",
+  "          if (jVal) jVal.textContent = `${jitter} ms`;",
+  "          if (bar) bar.style.width = \"65%\";",
+  "          const tStart = performance.now();",
+  "          const resp = await fetch(\"/api/speedtest/down?kb=1536&t=\" + Date.now(), { cache: \"no-store\" });",
+  "          const buf = await resp.arrayBuffer();",
+  "          const sec = Math.max(0.05, (performance.now() - tStart) / 1000);",
+  "          const mbps = ((buf.byteLength * 8) / (sec * 1e6)).toFixed(1);",
+  "          if (sVal) sVal.textContent = `${mbps} Mbps`;",
+  "          if (bar) bar.style.width = \"100%\";",
+  "          toast(L(`Edge Speed: ${mbps} Mbps \u00b7 Ping ${avgPing}ms`, `\u0633\u0631\u0639\u062a \u0644\u0628\u0647: ${mbps} \u0645\u06af\u0627\u0628\u06cc\u062a \u00b7 \u067e\u06cc\u0646\u06af ${avgPing}ms`));",
+  "        } catch (e) {",
+  "          toast(e.message, \"error\");",
+  "        }",
+  "        return;",
+  "      }",
+  "      case \"decode-uri\": {",
+  "        const raw = (document.getElementById(\"uriDecodeInput\") || {}).value?.trim() || \"\";",
+  "        const out = document.getElementById(\"uriDecodeOut\");",
+  "        if (!raw) return toast(L(\"Paste a config URI first\", \"\u0627\u0628\u062a\u062f\u0627 \u0644\u06cc\u0646\u06a9 \u06a9\u0627\u0646\u0641\u06cc\u06af \u0631\u0627 \u0648\u0627\u0631\u062f \u06a9\u0646\u06cc\u062f\"), \"error\");",
+  "        try {",
+  "          let info = {};",
+  "          if (raw.startsWith(\"vmess://\")) {",
+  "            const j = JSON.parse(atob(raw.slice(8).trim()));",
+  "            info = { protocol: \"VMess\", remark: j.ps || \"\u2014\", host: j.add, port: Number(j.port) || 443, sni: j.sni || j.host || j.add, path: j.path || \"/\", fp: j.fp || \"\u2014\", id: j.id };",
+  "          } else if (raw.startsWith(\"vless://\") || raw.startsWith(\"trojan://\")) {",
+  "            const proto = raw.startsWith(\"vless://\") ? \"VLESS\" : \"Trojan\";",
+  "            const u = new URL(raw.replace(/^(?:vless|trojan):/, \"https:\"));",
+  "            const q = u.searchParams;",
+  "            info = { protocol: proto, remark: decodeURIComponent((u.hash || \"\").slice(1) || \"\u2014\"), host: u.hostname, port: Number(u.port) || 443, sni: q.get(\"sni\") || \"\u2014\", wsHost: q.get(\"host\") || \"\u2014\", path: q.get(\"path\") || \"/\", fp: q.get(\"fp\") || \"\u2014\", security: q.get(\"security\") || \"tls\" };",
+  "          } else {",
+  "            throw new Error(\"Unsupported protocol (use vless://, trojan:// or vmess://)\");",
+  "          }",
+  "          if (out) {",
+  "            out.innerHTML = `<div class=\"kv\" style=\"padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--elevated)\">",
+  "              <span class=\"k\">Protocol</span><span class=\"v\"><span class=\"chip blue\">${esc(info.protocol)}</span> ${esc(info.remark)}</span>",
+  "              <span class=\"k\">Address : Port</span><span class=\"v mono\">${esc(info.host)}:${info.port}</span>",
+  "              <span class=\"k\">SNI / WS Host</span><span class=\"v mono\">${esc(info.sni)} ${info.wsHost ? `\u00b7 ${esc(info.wsHost)}` : \"\"}</span>",
+  "              <span class=\"k\">Path / FP</span><span class=\"v mono\">${esc(info.path)} \u00b7 ${esc(info.fp)}</span>",
+  "              <span class=\"k\">Edge TCP Ping</span><span class=\"v\" id=\"uriPingRes\"><span class=\"chip\">Testing...</span></span>",
+  "            </div>`;",
+  "          }",
+  "          const pr = await api(\"/api/tools/ping-host\", { method: \"POST\", body: JSON.stringify({ host: info.host, port: info.port }) });",
+  "          const pEl = document.getElementById(\"uriPingRes\");",
+  "          if (pEl) {",
+  "            pEl.innerHTML = pr.reachable",
+  "              ? `<span class=\"chip green\">\u2714 Online \u00b7 ${pr.ping_ms} ms</span>`",
+  "              : `<span class=\"chip red\">\u2716 Unreachable (${esc(pr.error || \"timeout\")})</span>`;",
+  "          }",
+  "        } catch (e) {",
+  "          if (out) out.innerHTML = `<span style=\"color:var(--danger)\">\u2716 ${esc(e.message)}</span>`;",
+  "        }",
+  "        return;",
+  "      }",
   "      default:",
   "        return;",
   "    }",
@@ -8478,6 +9392,13 @@ var app_client_default = [
   "  window.addEventListener(\"hashchange\", render);",
   "  if (!location.hash) location.hash = \"#/dashboard\";",
   "  render();",
+  "",
+  "  document.addEventListener(\"keydown\", (ev) => {",
+  "    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === \"k\") {",
+  "      ev.preventDefault();",
+  "      openCommandPalette();",
+  "    }",
+  "  });",
   "})();",
 ].join("\n");
 
