@@ -5,6 +5,8 @@
  * Generated file \u2014 edit sources in src/ and run "npm run build".
  */
 
+import { connect } from "cloudflare:sockets";
+
 // src/lib/utils.js
 var HEX = "0123456789abcdef";
 function randomHex(bytes = 16) {
@@ -332,25 +334,8 @@ async function createInitialState(env = {}, activeHost = "") {
   ];
   const hosts = [
     {
-      id: "host-unlimited-vless-root",
-      remark: "Unlimited Fast VLESS (WS + TLS + 0-RTT)",
-      address: host,
-      port: 443,
-      sni: host,
-      hostHeader: host,
-      path: "/?ed=2048",
-      protocol: "vless",
-      security: "tls",
-      alpn: "h2,http/1.1",
-      fingerprint: "chrome",
-      fragment: "PasarGuard Unlimited",
-      groupId: "standard",
-      isDisabled: false,
-      sort: 0
-    },
-    {
       id: "host-fast-vless",
-      remark: "Fast VLESS 0-RTT (/vless-ws)",
+      remark: "Fast VLESS (WS + TLS + 0-RTT)",
       address: host,
       port: 443,
       sni: host,
@@ -359,11 +344,11 @@ async function createInitialState(env = {}, activeHost = "") {
       protocol: "vless",
       security: "tls",
       alpn: "h2,http/1.1",
-      fingerprint: "randomized",
+      fingerprint: "chrome",
       fragment: "PasarGuard Fast",
       groupId: "standard",
       isDisabled: false,
-      sort: 1
+      sort: 0
     },
     {
       id: "host-fast-cdn",
@@ -372,15 +357,15 @@ async function createInitialState(env = {}, activeHost = "") {
       port: 443,
       sni: host,
       hostHeader: host,
-      path: "/?ed=2048",
+      path: "/vless-ws?ed=2560",
       protocol: "vless",
       security: "tls",
       alpn: "h2,http/1.1",
-      fingerprint: "chrome",
+      fingerprint: "randomized",
       fragment: "PasarGuard CDN",
       groupId: "standard",
       isDisabled: false,
-      sort: 2
+      sort: 1
     },
     {
       id: "host-fast-trojan",
@@ -397,7 +382,7 @@ async function createInitialState(env = {}, activeHost = "") {
       fragment: "PasarGuard Trojan",
       groupId: "standard",
       isDisabled: false,
-      sort: 3
+      sort: 2
     }
   ];
   const nodes = [
@@ -476,7 +461,7 @@ async function createInitialState(env = {}, activeHost = "") {
       subPath: "sub",
       subDomain: "",
       defaultProtocol: "vless",
-      proxyIp: "proxyip.fxxk.dedyn.io:443,cdn-all.xn--b6gac.eu.org:443",
+      proxyIp: "proxyip.fxxk.dedyn.io:443",
       language: "en",
       theme: "dark",
       channelHandle: "@tuunnel_net",
@@ -501,9 +486,9 @@ async function createInitialState(env = {}, activeHost = "") {
 
 // src/store.js
 var KEY = "pasarguard:state";
-var TTL = 86400000;
+var TTL = 7200000;
 function cacheRoot() {
-  if (!globalThis.__PG_CACHE__) globalThis.__PG_CACHE__ = { state: null, at: 0, raw: null };
+  if (!globalThis.__PG_CACHE__) globalThis.__PG_CACHE__ = { state: null, at: 0, dirty: false, saving: null };
   return globalThis.__PG_CACHE__;
 }
 function parseState(raw) {
@@ -521,104 +506,53 @@ var Store = class {
   }
   async readRaw() {
     const env = this.env;
-    const cache = cacheRoot();
     if (env.PG_STORE && typeof env.PG_STORE.read === "function") {
-      try {
-        const val = await env.PG_STORE.read(KEY);
-        const parsed = parseState(val);
-        if (parsed) {
-          cache.raw = JSON.stringify(parsed);
-          return parsed;
-        }
-      } catch {
-      }
+      return parseState(await env.PG_STORE.read(KEY));
     }
     if (env.DB && typeof env.DB.prepare === "function") {
       try {
         const row = await env.DB.prepare("SELECT value FROM kv_store WHERE key = ?").bind(KEY).first();
-        const parsed = parseState(row && row.value);
-        if (parsed) {
-          cache.raw = JSON.stringify(parsed);
-          return parsed;
-        }
+        return parseState(row && row.value);
       } catch (e) {
         if (String(e && e.message).includes("no such table")) {
-          try {
-            await env.DB.prepare("CREATE TABLE IF NOT EXISTS kv_store (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT)").run();
-          } catch {
-          }
+          await env.DB.prepare("CREATE TABLE IF NOT EXISTS kv_store (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT)").run();
+          return null;
         }
+        throw e;
       }
     }
     if (env.KV && typeof env.KV.get === "function") {
-      try {
-        const val = await env.KV.get(KEY);
-        const parsed = parseState(val);
-        if (parsed) {
-          cache.raw = JSON.stringify(parsed);
-          return parsed;
-        }
-      } catch {
-      }
-    }
-    if (cache.raw) {
-      const parsed = parseState(cache.raw);
-      if (parsed) return parsed;
-    }
-    if (globalThis.__PG_MEMORY__) {
-      const parsed = parseState(globalThis.__PG_MEMORY__);
-      if (parsed) return parsed;
+      const val = await env.KV.get(KEY);
+      if (val) return parseState(val);
     }
     if (env.PG_STORE_DATA) return parseState(env.PG_STORE_DATA);
+    if (globalThis.__PG_MEMORY__) return parseState(globalThis.__PG_MEMORY__);
     return null;
   }
   async writeRaw(state) {
     const env = this.env;
-    const cache = cacheRoot();
     const payload = JSON.stringify(state);
-    cache.raw = payload;
     globalThis.__PG_MEMORY__ = payload;
     if (env.PG_STORE && typeof env.PG_STORE.write === "function") {
-      try {
-        await env.PG_STORE.write(KEY, payload);
-      } catch {
-      }
+      await env.PG_STORE.write(KEY, payload);
+      return;
     }
     if (env.DB && typeof env.DB.prepare === "function") {
-      try {
-        await env.DB.prepare("CREATE TABLE IF NOT EXISTS kv_store (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT)").run();
-        await env.DB.prepare(
-          "INSERT INTO kv_store (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at"
-        ).bind(KEY, payload, Math.floor(Date.now() / 1e3)).run();
-      } catch {
-      }
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS kv_store (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT)").run();
+      await env.DB.prepare(
+        "INSERT INTO kv_store (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at"
+      ).bind(KEY, payload, Math.floor(Date.now() / 1e3)).run();
+      return;
     }
     if (env.KV && typeof env.KV.put === "function") {
-      try {
-        await env.KV.put(KEY, payload);
-      } catch {
-      }
+      await env.KV.put(KEY, payload);
+      return;
     }
   }
   async get(activeHost = "") {
     const cache = cacheRoot();
     const now = Date.now();
-    if (cache.state && now - cache.at < TTL) {
-      if (activeHost && cache.state.hosts && cache.state.hosts.length) {
-        for (const h of cache.state.hosts) {
-          if (h.address === "your-worker.workers.dev" || h.address === "edge.pasarguard-cf.workers.dev") {
-            h.address = activeHost;
-          }
-          if (h.sni === "your-worker.workers.dev" || h.sni === "edge.pasarguard-cf.workers.dev") {
-            h.sni = activeHost;
-          }
-          if (h.hostHeader === "your-worker.workers.dev" || h.hostHeader === "edge.pasarguard-cf.workers.dev") {
-            h.hostHeader = activeHost;
-          }
-        }
-      }
-      return cache.state;
-    }
+    if (cache.state && now - cache.at < TTL) return cache.state;
     let state = await this.readRaw();
     if (!state) {
       state = await createInitialState(this.env, activeHost);
@@ -633,19 +567,6 @@ var Store = class {
     state.templates = state.templates || [];
     state.traffic = state.traffic || [];
     state.auditLog = state.auditLog || [];
-    if (activeHost && state.hosts.length) {
-      for (const h of state.hosts) {
-        if (h.address === "your-worker.workers.dev" || h.address === "edge.pasarguard-cf.workers.dev") {
-          h.address = activeHost;
-        }
-        if (h.sni === "your-worker.workers.dev" || h.sni === "edge.pasarguard-cf.workers.dev") {
-          h.sni = activeHost;
-        }
-        if (h.hostHeader === "your-worker.workers.dev" || h.hostHeader === "edge.pasarguard-cf.workers.dev") {
-          h.hostHeader = activeHost;
-        }
-      }
-    }
     cache.state = state;
     cache.at = now;
     return state;
@@ -654,8 +575,28 @@ var Store = class {
     const cache = cacheRoot();
     cache.state = state;
     cache.at = Date.now();
-    await this.writeRaw(state);
-    void ctx;
+    const task = this.writeRaw(state).catch(() => {
+    });
+    if (ctx && typeof ctx.waitUntil === "function") {
+      ctx.waitUntil(task);
+      return;
+    }
+    await task;
+  }
+  async saveThrottled(state, ctx) {
+    const cache = cacheRoot();
+    cache.state = state;
+    const now = Date.now();
+    if (cache.lastWrite && now - cache.lastWrite < 15000) return;
+    cache.lastWrite = now;
+    cache.at = now;
+    const task = this.writeRaw(state).catch(() => {
+    });
+    if (ctx && typeof ctx.waitUntil === "function") {
+      ctx.waitUntil(task);
+      return;
+    }
+    await task;
   }
   async refresh() {
     const cache = cacheRoot();
@@ -740,17 +681,16 @@ function resolveHostDomain(val, activeHost) {
 function buildLinks(user, hosts, settings = {}, activeHost = "") {
   const links = [];
   const customDomain = (settings.subDomain || "").replace(/^https?:\/\//, "").replace(/\/.*$/, "").trim();
-  const liveHost = customDomain || activeHost || "your-worker.workers.dev";
-  const activeHosts = (hosts || []).filter((h) => !h.isDisabled);
-  for (const host of activeHosts) {
+  const liveHost = customDomain || activeHost;
+  for (const host of hosts) {
+    if (host.isDisabled) continue;
     const groups = Array.isArray(host.groupId) ? host.groupId : [host.groupId];
     if (groups.length && user.groups && user.groups.length && !groups.some((g) => user.groups.includes(g))) continue;
     if (host.protocol === "trojan" && !(user.protocols || []).includes("trojan")) continue;
     if (host.protocol === "vless" && !(user.protocols || []).includes("vless")) continue;
-    const addr = resolveHostDomain(host.address, liveHost) || liveHost;
+    const addr = resolveHostDomain(host.address, liveHost);
     const sni = resolveHostDomain(host.sni, liveHost) || addr;
     const hdrHost = resolveHostDomain(host.hostHeader, liveHost) || addr;
-    const port = Number(host.port) || 443;
     const remark = `${settings.panelName || "PasarGuard"} | ${host.remark}`;
     const params = new URLSearchParams();
     if (host.protocol === "trojan") {
@@ -765,7 +705,7 @@ function buildLinks(user, hosts, settings = {}, activeHost = "") {
         protocol: "trojan",
         remark,
         host: host.remark,
-        uri: `trojan://${enc22(user.password)}@${addr}:${port}?${params.toString()}#${enc22(remark)}`
+        uri: `trojan://${enc22(user.password)}@${addr}:${host.port}?${params.toString()}#${enc22(remark)}`
       });
     } else {
       params.set("encryption", "none");
@@ -780,28 +720,9 @@ function buildLinks(user, hosts, settings = {}, activeHost = "") {
         protocol: "vless",
         remark,
         host: host.remark,
-        uri: `vless://${user.uuid}@${addr}:${port}?${params.toString()}#${enc22(remark)}`
+        uri: `vless://${user.uuid}@${addr}:${host.port}?${params.toString()}#${enc22(remark)}`
       });
     }
-  }
-  if (!links.length && user) {
-    const remark = `${settings.panelName || "PasarGuard"} | Unlimited Fast VLESS`;
-    const params = new URLSearchParams({
-      encryption: "none",
-      security: "tls",
-      sni: liveHost,
-      alpn: "h2,http/1.1",
-      type: "ws",
-      host: liveHost,
-      path: "/vless-ws?ed=2560",
-      fp: "chrome"
-    });
-    links.push({
-      protocol: "vless",
-      remark,
-      host: "Unlimited Fast VLESS",
-      uri: `vless://${user.uuid}@${liveHost}:443?${params.toString()}#${enc22(remark)}`
-    });
   }
   return links;
 }
@@ -809,7 +730,7 @@ function buildV2raySubscription(links) {
   return b64(links.map((l) => l.uri).join("\n"));
 }
 function clashName(link, index) {
-  const safe = String(link.remark || `Proxy ${index + 1}`).replace(/["'\r\n]/g, "");
+  const safe = String(link.remark || `Proxy ${index + 1}`).replace(/["']/g, "");
   return `"${safe} ${index + 1}"`;
 }
 function buildClashSubscription(links, user, settings = {}) {
@@ -822,27 +743,24 @@ function buildClashSubscription(links, user, settings = {}) {
   lines.push("proxies:");
   if (!links.length) lines.push("  []");
   links.forEach((link, index) => {
-    try {
-      const p = new URL(link.uri.replace(/^vless:(\/\/)?/, "https://").replace(/^trojan:(\/\/)?/, "https://"));
-      const params = p.searchParams;
-      lines.push(`  - name: ${clashName(link, index)}`);
-      lines.push(`    type: ${link.protocol}`);
-      lines.push(`    server: ${p.hostname}`);
-      lines.push(`    port: ${p.port || 443}`);
-      if (link.protocol === "vless") lines.push(`    uuid: ${user.uuid}`);
-      else lines.push(`    password: "${String(user.password).replace(/"/g, "")}"`);
-      lines.push("    network: ws");
-      lines.push("    udp: true");
-      lines.push(`    tls: ${params.get("security") !== "none"}`);
-      if (params.get("sni")) lines.push(`    servername: ${params.get("sni")}`);
-      if (params.get("fp")) lines.push(`    client-fingerprint: ${params.get("fp")}`);
-      if (link.protocol === "vless") lines.push('    flow: ""');
-      lines.push("    ws-opts:");
-      lines.push(`      path: ${JSON.stringify(params.get("path") || "/vless-ws?ed=2560")}`);
-      lines.push("      headers:");
-      lines.push(`        Host: ${params.get("host") || p.hostname}`);
-    } catch {
-    }
+    const p = new URL(link.uri.replace(/^vless:\/?\/?/, "https://").replace(/^trojan:\/?\/?/, "https://"));
+    const params = p.searchParams;
+    lines.push(`  - name: ${clashName(link, index)}`);
+    lines.push(`    type: ${link.protocol}`);
+    lines.push(`    server: ${p.hostname}`);
+    lines.push(`    port: ${p.port || 443}`);
+    if (link.protocol === "vless") lines.push(`    uuid: ${user.uuid}`);
+    else lines.push(`    password: "${String(user.password).replace(/"/g, "")}"`);
+    lines.push("    network: ws");
+    lines.push("    udp: true");
+    lines.push(`    tls: ${params.get("security") !== "none"}`);
+    if (params.get("sni")) lines.push(`    servername: ${params.get("sni")}`);
+    if (params.get("fp")) lines.push(`    client-fingerprint: ${params.get("fp")}`);
+    if (link.protocol === "vless") lines.push('    flow: ""');
+    lines.push("    ws-opts:");
+    lines.push(`      path: ${JSON.stringify(params.get("path") || "/")}`);
+    lines.push("      headers:");
+    lines.push(`        Host: ${params.get("host") || p.hostname}`);
   });
   lines.push("proxy-groups:");
   lines.push('  - name: "PROXY"');
@@ -861,7 +779,7 @@ function trafficSeries(traffic, range) {
   const from = now - span;
   const points = traffic.filter((p) => p.bucket >= from - 86400).sort((a, b) => a.bucket - b.bucket);
   const bucketSize = span <= 24 * 3600 ? 3600 : 86400;
-  const map = new Map();
+  const map = /* @__PURE__ */ new Map();
   for (const p of points) {
     const key = Math.floor(p.bucket / bucketSize) * bucketSize;
     const current = map.get(key) || { bucket: key, upload: 0, download: 0 };
@@ -1444,15 +1362,8 @@ async function handleApi({ request, env, ctx, url, state, store, session, origin
 }
 
 // src/proxy.js
-import { connect } from "cloudflare:sockets";
 var textDecoder = new TextDecoder();
 var textEncoder = new TextEncoder();
-var DEFAULT_PROXY_IPS = [
-  "proxyip.fxxk.dedyn.io:443",
-  "cdn-all.xn--b6gac.eu.org:443",
-  "proxyip.us.fxxk.dedyn.io:443",
-  "proxyip.sg.fxxk.dedyn.io:443"
-];
 function closeSocket(socket, code = 1e3, reason = "") {
   try {
     socket.close(code, reason);
@@ -1477,82 +1388,114 @@ function decodeEarlyData(header) {
     return null;
   }
 }
-async function parseAddress(data, offset) {
-  const type = data[offset];
-  offset += 1;
+function parseVlessAddress(data, offset) {
+  const type = data[offset++];
   let host = "";
   if (type === 1) {
+    if (offset + 4 > data.length) throw new Error("Truncated IPv4");
     host = `${data[offset]}.${data[offset + 1]}.${data[offset + 2]}.${data[offset + 3]}`;
     offset += 4;
   } else if (type === 2) {
-    const length = data[offset];
-    host = textDecoder.decode(data.slice(offset + 1, offset + 1 + length));
-    offset += 1 + length;
+    const length = data[offset++];
+    if (offset + length > data.length) throw new Error("Truncated domain");
+    host = textDecoder.decode(data.subarray(offset, offset + length));
+    offset += length;
   } else if (type === 3) {
+    if (offset + 16 > data.length) throw new Error("Truncated IPv6");
     const view = new DataView(data.buffer, data.byteOffset + offset, 16);
     const groups = [];
     for (let i = 0; i < 8; i++) groups.push(view.getUint16(i * 2).toString(16));
-    host = groups.join(":");
+    host = `[${groups.join(":")}]`;
     offset += 16;
   } else {
-    throw new Error(`Unsupported address type ${type}`);
+    throw new Error(`Unsupported VLESS address type ${type}`);
   }
+  return { host, requestType: type, offset };
+}
+function parseTrojanAddress(data, offset) {
+  const type = data[offset++];
+  let host = "";
+  if (type === 1) {
+    if (offset + 4 > data.length) throw new Error("Truncated IPv4");
+    host = `${data[offset]}.${data[offset + 1]}.${data[offset + 2]}.${data[offset + 3]}`;
+    offset += 4;
+  } else if (type === 3) {
+    const length = data[offset++];
+    if (offset + length > data.length) throw new Error("Truncated domain");
+    host = textDecoder.decode(data.subarray(offset, offset + length));
+    offset += length;
+  } else if (type === 4) {
+    if (offset + 16 > data.length) throw new Error("Truncated IPv6");
+    const view = new DataView(data.buffer, data.byteOffset + offset, 16);
+    const groups = [];
+    for (let i = 0; i < 8; i++) groups.push(view.getUint16(i * 2).toString(16));
+    host = `[${groups.join(":")}]`;
+    offset += 16;
+  } else {
+    throw new Error(`Unsupported Trojan address type ${type}`);
+  }
+  if (offset + 2 > data.length) throw new Error("Truncated port");
   const port = data[offset] << 8 | data[offset + 1];
   offset += 2;
   return { host, port, requestType: type, offset };
 }
-async function resolveUser(state, matcher) {
-  return state.users.find(matcher);
+function parseHostPort(candidate, fallbackPort = 443) {
+  const s = String(candidate || "").trim();
+  if (s.startsWith("[")) {
+    const end = s.indexOf("]");
+    const host = end !== -1 ? s.slice(1, end) : s;
+    const rest = end !== -1 ? s.slice(end + 1) : "";
+    const port = rest.startsWith(":") ? Number(rest.slice(1)) || fallbackPort : fallbackPort;
+    return { host, port };
+  }
+  const idx = s.lastIndexOf(":");
+  if (idx !== -1 && s.indexOf(":") === idx) {
+    return { host: s.slice(0, idx), port: Number(s.slice(idx + 1)) || fallbackPort };
+  }
+  return { host: s, port: fallbackPort };
 }
-async function tryConnectTarget(targetHost, targetPort, initialData, timeoutMs = 4500) {
-  const s = connect({ hostname: targetHost, port: targetPort });
-  if (s.opened) {
-    await Promise.race([
-      s.opened,
-      new Promise((_, reject) => setTimeout(() => reject(new Error("connect timeout")), timeoutMs))
-    ]);
+function activateOnHoldUser(user) {
+  if (user && user.onHoldExpireDuration && !user.expire) {
+    user.expire = nowSec() + user.onHoldExpireDuration;
+    user.onHoldExpireDuration = 0;
+    user.status = "active";
   }
+}
+async function dialSocket(hostname, port, initialData) {
+  const cleanHost = hostname.startsWith("[") && hostname.endsWith("]") ? hostname.slice(1, -1) : hostname;
+  const s = connect({ hostname: cleanHost, port });
+  if (s.opened) await s.opened;
   const w = s.writable.getWriter();
-  if (initialData && initialData.byteLength) {
-    await Promise.race([
-      w.write(initialData),
-      new Promise((_, reject) => setTimeout(() => reject(new Error("initial write timeout")), timeoutMs))
-    ]);
-  }
+  if (initialData && initialData.byteLength) await w.write(initialData);
   return { socket: s, writer: w };
 }
 async function openUpstreamSocket(remoteHost, remotePort, initialData, settings) {
-  const configured = String(settings && settings.proxyIp || "")
-    .split(",")
-    .map((x) => x.trim())
-    .filter(Boolean);
-  const candidates = [...configured, ...DEFAULT_PROXY_IPS];
-  let lastErr = null;
-  // First try direct connection to target
   try {
-    return await tryConnectTarget(remoteHost, remotePort, initialData, 3500);
+    return { ...await dialSocket(remoteHost, remotePort, initialData), usedFallback: false };
   } catch (directError) {
-    lastErr = directError;
-  }
-  // Fallback through ProxyIP candidates (routing through candidate host:port)
-  for (const candidate of candidates) {
-    try {
-      const idx = candidate.lastIndexOf(":");
-      const proxyHost = idx > 0 ? candidate.slice(0, idx) : candidate;
-      const proxyPort = idx > 0 ? (Number(candidate.slice(idx + 1)) || 443) : 443;
-      if (!proxyHost) continue;
-      return await tryConnectTarget(proxyHost, remotePort || proxyPort, initialData, 4500);
-    } catch (err) {
-      lastErr = err;
+    const rawList = String(settings.proxyIp || "proxyip.fxxk.dedyn.io:443,cdn-all.xn--b6gac.eu.org:443")
+      .split(",")
+      .map((x) => x.trim())
+      .filter(Boolean);
+    if (!rawList.length) throw directError;
+    let lastErr = directError;
+    for (const candidate of rawList) {
+      try {
+        const { host, port } = parseHostPort(candidate, remotePort || 443);
+        return { ...await dialSocket(host, port, initialData), usedFallback: true };
+      } catch (err) {
+        lastErr = err;
+      }
     }
+    throw lastErr;
   }
-  throw lastErr || new Error("All upstream routes failed");
 }
-async function relay({ remoteHost, remotePort, initialData, settings, server, sessionState, onTraffic }) {
-  const { socket, writer } = await openUpstreamSocket(remoteHost, remotePort, initialData, settings);
+async function relay({ remoteHost, remotePort, initialData, settings, server, sessionState, onTraffic, responsePrefix = null }) {
+  let { socket, writer, usedFallback } = await openUpstreamSocket(remoteHost, remotePort, initialData, settings);
   let upload = initialData ? initialData.byteLength : 0;
   let download = 0;
   let closed = false;
+  let prefixSent = !responsePrefix;
   let writeChain = Promise.resolve();
   const enqueueWrite = (chunk) => {
     if (closed || !chunk || !chunk.byteLength) return;
@@ -1581,6 +1524,62 @@ async function relay({ remoteHost, remotePort, initialData, settings, server, se
     } catch {
     }
   };
+  const pipeReadable = async (sock, allowRetry) => {
+    let receivedAny = false;
+    try {
+      await sock.readable.pipeTo(
+        new WritableStream({
+          write(chunk) {
+            receivedAny = true;
+            download += chunk.byteLength;
+            try {
+              if (!prefixSent && responsePrefix) {
+                prefixSent = true;
+                const combined = new Uint8Array(responsePrefix.length + chunk.byteLength);
+                combined.set(responsePrefix, 0);
+                combined.set(new Uint8Array(chunk), responsePrefix.length);
+                server.send(combined);
+              } else {
+                server.send(chunk);
+              }
+            } catch {
+              finalize();
+            }
+          }
+        })
+      );
+      if (!receivedAny && allowRetry && !closed && !sessionState.wsClosed) {
+        const rawList = String(settings.proxyIp || "proxyip.fxxk.dedyn.io:443,cdn-all.xn--b6gac.eu.org:443")
+          .split(",")
+          .map((x) => x.trim())
+          .filter(Boolean);
+        for (const candidate of rawList) {
+          try {
+            try {
+              writer.releaseLock();
+            } catch {
+            }
+            try {
+              sock.close();
+            } catch {
+            }
+            const { host, port } = parseHostPort(candidate, remotePort || 443);
+            const fb = await dialSocket(host, port, initialData);
+            socket = fb.socket;
+            writer = fb.writer;
+            await pipeReadable(socket, false);
+            return;
+          } catch {
+          }
+        }
+      }
+      closeSocket(server, 1e3, "done");
+      finalize();
+    } catch {
+      closeSocket(server, 1011, "upstream closed");
+      finalize();
+    }
+  };
   sessionState.onChunk = enqueueWrite;
   sessionState.onClose = finalize;
   if (sessionState.pending.length) {
@@ -1591,48 +1590,27 @@ async function relay({ remoteHost, remotePort, initialData, settings, server, se
     finalize();
     return;
   }
-  socket.readable.pipeTo(
-    new WritableStream({
-      write(chunk) {
-        download += chunk.byteLength;
-        try {
-          server.send(chunk);
-        } catch {
-          finalize();
-        }
-      },
-      close() {
-        closeSocket(server, 1e3, "done");
-        finalize();
-      },
-      abort() {
-        closeSocket(server, 1011, "aborted");
-        finalize();
-      }
-    })
-  ).catch(() => {
-    closeSocket(server, 1011, "upstream closed");
-    finalize();
-  });
+  pipeReadable(socket, !usedFallback);
 }
 async function handleVless(server, data, request, env, state, store, ctx, sessionState) {
   try {
     if (data.length < 24) return closeSocket(server, 1002);
     const version = data[0];
     const uuid = normalizeUuid(
-      [...data.slice(1, 17)].map((b) => b.toString(16).padStart(2, "0")).join("")
+      [...data.subarray(1, 17)].map((b) => b.toString(16).padStart(2, "0")).join("")
     );
     const optLength = data[17];
     let offset = 18 + optLength;
+    if (offset + 4 > data.length) return closeSocket(server, 1002);
     const command = data[offset++];
     const port = data[offset] << 8 | data[offset + 1];
     offset += 2;
-    const { host, offset: afterAddress } = await parseAddress(data, offset);
-    const payload = data.slice(afterAddress);
+    const { host, offset: afterAddress } = parseVlessAddress(data, offset);
+    const payload = data.subarray(afterAddress);
     if (command !== 1) return closeSocket(server, 1003, "UDP not supported");
-    const user = await resolveUser(state, (u) => normalizeUuid(u.uuid) === uuid);
+    const user = state.users.find((u) => normalizeUuid(u.uuid) === uuid && (u.protocols || ["vless"]).includes("vless"));
     if (!user || !isUserActive(user)) return closeSocket(server, 1008, "user inactive");
-    server.send(new Uint8Array([version, 0]));
+    activateOnHoldUser(user);
     await relay({
       remoteHost: host,
       remotePort: port,
@@ -1640,9 +1618,10 @@ async function handleVless(server, data, request, env, state, store, ctx, sessio
       settings: state.settings,
       server,
       sessionState,
+      responsePrefix: new Uint8Array([version, 0]),
       onTraffic: (upload, download) => {
         accountTraffic(state, user, upload, download);
-        store.save(state, ctx);
+        store.saveThrottled(state, ctx);
       }
     });
   } catch {
@@ -1651,28 +1630,26 @@ async function handleVless(server, data, request, env, state, store, ctx, sessio
 }
 async function handleTrojan(server, data, request, env, state, store, ctx, sessionState) {
   try {
-    const encoder = new TextEncoder();
     if (data.length < 60) return closeSocket(server, 1002);
-    const hex = textDecoder.decode(data.slice(0, 56)).toLowerCase();
+    const hex = textDecoder.decode(data.subarray(0, 56)).toLowerCase();
     let offset = 56;
     if (data[offset] === 13 && data[offset + 1] === 10) offset += 2;
     const command = data[offset++];
     if (command !== 1) return closeSocket(server, 1003, "UDP not supported");
-    const { host, port, offset: afterAddress } = await parseAddress(data, offset);
+    const { host, port, offset: afterAddress } = parseTrojanAddress(data, offset);
     offset = afterAddress;
     if (data[offset] === 13 && data[offset + 1] === 10) offset += 2;
-    const payload = data.slice(offset);
+    const payload = data.subarray(offset);
     let matched = null;
     for (const user of state.users) {
       if (!(user.protocols || []).includes("trojan")) continue;
-      if (user.__sha224 === void 0) user.__sha224 = sha224Hex(encoder.encode(String(user.password)));
-      if (user.__sha224 === hex) {
+      if (sha224Hex(String(user.password)) === hex) {
         matched = user;
         break;
       }
     }
     if (!matched || !isUserActive(matched)) return closeSocket(server, 1008, "user inactive");
-    server.send(new Uint8Array([0]));
+    activateOnHoldUser(matched);
     await relay({
       remoteHost: host,
       remotePort: port,
@@ -1680,9 +1657,10 @@ async function handleTrojan(server, data, request, env, state, store, ctx, sessi
       settings: state.settings,
       server,
       sessionState,
+      responsePrefix: null,
       onTraffic: (upload, download) => {
         accountTraffic(state, matched, upload, download);
-        store.save(state, ctx);
+        store.saveThrottled(state, ctx);
       }
     });
   } catch {
@@ -1719,12 +1697,12 @@ async function handleProxy(request, env, ctx, store) {
       closeSocket(server, 1011, "state error");
       return;
     }
-    if (data[0] === 0) {
+    if (data[0] === 0 && data.length >= 24) {
       await handleVless(server, data, request, env, state, store, ctx, sessionState);
       return;
     }
-    const head = textDecoder.decode(data.slice(0, Math.min(8, data.length)));
-    if (/^[0-9a-f]{8}$/i.test(head)) {
+    const head = textDecoder.decode(data.subarray(0, Math.min(56, data.length)));
+    if (/^[0-9a-f]{56}$/i.test(head)) {
       await handleTrojan(server, data, request, env, state, store, ctx, sessionState);
       return;
     }
@@ -2519,6 +2497,11 @@ ${FONT_CSS}
   --fg:#f4f4f5; --muted:#9b9ba3; --green:#22c55e; --green-soft:#0f2e1c; --blue:#3b82f6;
   --amber:#f59e0b; --red:#ef4444; --gray:#71717a;
 }
+[data-theme="light"]{
+  --bg:#f6f7f9; --panel:#ffffff; --card:#ffffff; --card-2:#f1f5f9; --border:#e2e8f0;
+  --fg:#0f172a; --muted:#64748b;
+}
+[data-theme="light"] .link-remark{color:#1e293b}
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
 body{
@@ -2647,7 +2630,7 @@ footer a:hover{text-decoration:underline}
     </div>
     <div class="tools">
       <button class="icon-btn" id="langBtn" title="Language" style="font-size:12px;font-weight:600">${lang === "fa" ? "EN" : "FA"}</button>
-      <button class="icon-btn" title="Theme">
+      <button class="icon-btn" id="themeBtn" title="Theme">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"></path></svg>
       </button>
     </div>
@@ -2791,7 +2774,7 @@ const QR = (() => {
       const [, b1, d1, b2, d2] = SPEC[v];
       if (bytes.length + (v < 10 ? 2 : 3) <= b1 * d1 + b2 * d2) { ver = v; break; }
     }
-    if (!ver) return "<div style=\x27color:#9b9ba3;font-size:12px\x27>URI too long for QR</div>";
+    if (!ver) return "<div style='color:#9b9ba3;font-size:12px'>URI too long for QR</div>";
     const [ecLen, b1, d1, b2, d2, align] = SPEC[ver];
     const totalData = b1 * d1 + b2 * d2;
     const bits = [];
@@ -2863,7 +2846,7 @@ const QR = (() => {
     const q = 3, dim = n + q * 2;
     let rects = "";
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (grid[r][c] === 1) rects += "M" + (c + q) + "," + (r + q) + "h1v1h-1z";
-    return "\\x60<svg xmlns=\x27http://www.w3.org/2000/svg\x27 viewBox=\x270 0 \x24{dim} \x24{dim}\x27 width=\x27\x24{sizePx}\x27 height=\x27\x24{sizePx}\x27 style=\x27background:#ffffff;border-radius:14px;display:block;margin:0 auto\x27><rect width=\x27\x24{dim}\x27 height=\x27\x24{dim}\x27 fill=\x27#ffffff\x27/><path d=\x27\x24{rects}\x27 fill=\x27#09090b\x27/></svg>\\x60";
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${dim} ${dim}" width="${sizePx}" height="${sizePx}" style="background:#ffffff;border-radius:14px;display:block;margin:0 auto"><rect width="${dim}" height="${dim}" fill="#ffffff"/><path d="${rects}" fill="#09090b"/></svg>`;
   }
   return { toSvg };
 })();
@@ -2909,20 +2892,20 @@ function drawChart(range) {
   defs.innerHTML = '<linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#3b82f6" stop-opacity="0.45"/><stop offset="100%" stop-color="#3b82f6" stop-opacity="0.02"/></linearGradient>';
   chart.appendChild(defs);
   if (coords.length > 1) {
-    let d = "M " + coords[0][0] + " " + H + " L " + coords[0][0] + " " + coords[0][1];
+    let lineD = "M " + coords[0][0] + " " + coords[0][1];
     for (let i = 1; i < coords.length; i++) {
       const [x0, y0] = coords[i - 1];
       const [x1, y1] = coords[i];
       const cx = (x0 + x1) / 2;
-      d += " C " + cx + " " + y0 + ", " + cx + " " + y1 + ", " + x1 + " " + y1;
+      lineD += " C " + cx + " " + y0 + ", " + cx + " " + y1 + ", " + x1 + " " + y1;
     }
-    d += " L " + coords[coords.length - 1][0] + " " + H + " Z";
+    const areaD = "M " + coords[0][0] + " " + H + " L " + coords[0][0] + " " + coords[0][1] + lineD.slice(lineD.indexOf(" C")) + " L " + coords[coords.length - 1][0] + " " + H + " Z";
     const area = document.createElementNS(NS, "path");
-    area.setAttribute("d", d);
+    area.setAttribute("d", areaD);
     area.setAttribute("fill", "url(#g)");
     chart.appendChild(area);
     const line = document.createElementNS(NS, "path");
-    line.setAttribute("d", d.replace(/ L [d.]+ 220 Z$/, ""));
+    line.setAttribute("d", lineD);
     line.setAttribute("fill", "none");
     line.setAttribute("stroke", "#3b82f6");
     line.setAttribute("stroke-width", "2.5");
@@ -2979,11 +2962,18 @@ document.addEventListener("click", (event) => {
     document.querySelectorAll("#rangeTabs button").forEach((b) => b.classList.remove("active"));
     tab.classList.add("active");
     activeRange = tab.dataset.range;
-    drawChart(activeRange);
+    try { const savedTheme = localStorage.getItem("pg_sub_theme"); if (savedTheme) document.documentElement.dataset.theme = savedTheme; } catch {}
+drawChart(activeRange);
     return;
   }
   if (event.target.closest("#refresh")) {
     location.reload();
+    return;
+  }
+  if (event.target.closest("#themeBtn")) {
+    const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem("pg_sub_theme", next); } catch {}
     return;
   }
   if (event.target.closest("#langBtn")) {
@@ -3153,7 +3143,7 @@ var app_client_default = [
   "    const q = 3, dim = n + q * 2;",
   "    let rects = \"\";",
   "    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (grid[r][c] === 1) rects += \"M\" + (c + q) + \",\" + (r + q) + \"h1v1h-1z\";",
-  "    return \"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 \" + dim + \" \" + dim + \"' width='\" + sizePx + \"' height='\" + sizePx + \"' style='background:#ffffff;border-radius:14px;display:block;margin:0 auto'><rect width='\" + dim + \"' height='\" + dim + \"' fill='#ffffff'/><path d='\" + rects + \"' fill='#09090b'/></svg>\";",
+  "    return `<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 ${dim} ${dim}\" width=\"${sizePx}\" height=\"${sizePx}\" style=\"background:#ffffff;border-radius:14px;display:block;margin:0 auto\"><rect width=\"${dim}\" height=\"${dim}\" fill=\"#ffffff\"/><path d=\"${rects}\" fill=\"#09090b\"/></svg>`;",
   "  }",
   "  return { toSvg };",
   "})();",
@@ -3194,6 +3184,7 @@ var app_client_default = [
   "    check: '<path d=\"M20 6 9 17l-5-5\"/>',",
   "    x: '<path d=\"M18 6 6 18M6 6l12 12\"/>',",
   "    chevron: '<path d=\"m6 9 6 6 6-6\"/>',",
+  "    chevronLeft: '<path d=\"m15 18-6-6 6-6\"/>',",
   "    chevronRight: '<path d=\"m9 18 6-6-6-6\"/>',",
   "    moon: '<path d=\"M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z\"/>',",
   "    sun: '<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"/>',",
@@ -3743,7 +3734,7 @@ var app_client_default = [
   "      <div class=\"pagination\">",
   "        <span>${data.total || 0} ${L(\"users\", \"\u06a9\u0627\u0631\u0628\u0631\")} \u00b7 ${L(\"showing\", \"\u0646\u0645\u0627\u06cc\u0634\")} ${users.length}</span>",
   "        <div class=\"pages\">",
-  "          <button class=\"page-btn\" data-act=\"page\" data-page=\"${current - 1}\" ${current <= 1 ? \"disabled\" : \"\"}>${icon(\"chevronRight\")}</button>",
+  "          <button class=\"page-btn\" data-act=\"page\" data-page=\"${current - 1}\" ${current <= 1 ? \"disabled\" : \"\"}>${icon(\"chevronLeft\")}</button>",
   "          ${pageNumbers.map((p) => `<button class=\"page-btn ${p === current ? \"active\" : \"\"}\" data-act=\"page\" data-page=\"${p}\">${p}</button>`).join(\"\")}",
   "          <button class=\"page-btn\" data-act=\"page\" data-page=\"${current + 1}\" ${current >= totalPages ? \"disabled\" : \"\"}>${icon(\"chevronRight\")}</button>",
   "        </div>",
@@ -4993,18 +4984,13 @@ async function handleSubscription({ request, env, url, store, state, token, suff
   if (suffix === "clash" || suffix === "clash-meta" || fmtParam === "clash" || (!suffix && !isBrowser && isClashUa)) {
     return textResponse(buildClashSubscription(links, user, state.settings), "text/yaml", {
       "subscription-userinfo": userInfoHeader(user),
-      "profile-title": `base64:${btoa(`${state.settings.panelName || "PasarGuard"} | ${user.username}`)}`
-    });
-  }
-  if (suffix === "raw" || suffix === "plain" || fmtParam === "raw" || fmtParam === "plain" || url.searchParams.get("raw") === "1") {
-    return textResponse(links.map((l) => l.uri).join("\n"), "text/plain", {
-      "subscription-userinfo": userInfoHeader(user)
+      "profile-title": `base64:${b64(`${state.settings.panelName || "PasarGuard"} | ${user.username}`)}`
     });
   }
   if (suffix === "v2ray" || suffix === "sub" || fmtParam === "v2ray" || (!suffix && !isBrowser)) {
     return textResponse(buildV2raySubscription(links), "text/plain", {
       "subscription-userinfo": userInfoHeader(user),
-      "profile-title": `base64:${btoa(`${state.settings.panelName || "PasarGuard"} | ${user.username}`)}`,
+      "profile-title": `base64:${b64(`${state.settings.panelName || "PasarGuard"} | ${user.username}`)}`,
       "profile-update-interval": "12",
       "support-url": state.settings.channelUrl || "https://t.me/tuunnel_net"
     });

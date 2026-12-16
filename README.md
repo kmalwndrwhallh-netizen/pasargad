@@ -1,127 +1,181 @@
 <div align="center">
 
-<img src="./assets/banner.svg" alt="PasarGuard Edge Panel" width="100%" />
+<img src="./assets/banner.svg" alt="PasarGuard Edge — Quantum Cloudflare Panel" width="100%" />
 
-<br/>
+<br/><br/>
 
-[![Creator Channel](https://img.shields.io/badge/Telegram-@tuunnel__net-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/tuunnel_net)
-[![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers%20%26%20Pages-F38020?style=for-the-badge&logo=cloudflare&logoColor=white)](https://workers.cloudflare.com/)
-[![Protocols](https://img.shields.io/badge/Protocols-VLESS%20%7C%20Trojan%200--RTT-2563EB?style=for-the-badge)](#fast-connect-inbounds)
-[![UI Theme](https://img.shields.io/badge/UI-PasarGuard%20Bilingual%20EN%2FFA-F59E0B?style=for-the-badge)](#key-features)
-[![Zero Dependencies](https://img.shields.io/badge/Build-Zero%20Dependencies-22C55E?style=for-the-badge)](#quick-deploy)
+[![Telegram Channel](https://img.shields.io/badge/TELEGRAM-@tuunnel__net-0EA5E9?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/tuunnel_net)
+[![Cloudflare Workers](https://img.shields.io/badge/CLOUDFLARE-WORKERS%20%26%20PAGES-F38020?style=for-the-badge&logo=cloudflare&logoColor=white)](https://workers.cloudflare.com/)
+[![Core Protocols](https://img.shields.io/badge/ENGINE-VLESS%20%2B%20TROJAN%200--RTT-6366F1?style=for-the-badge)](#inbounds)
+[![Interface](https://img.shields.io/badge/UI-BILINGUAL%20EN%20%2F%20FA-F59E0B?style=for-the-badge)](#features)
+[![Zero Dependency](https://img.shields.io/badge/BUILD-SINGLE%20FILE%20EDGE-10B981?style=for-the-badge)](#quick-deploy)
 
-<h3>
-  Serverless VLESS &amp; Trojan 0-RTT Management Panel on Cloudflare Edge<br/>
-  <sub>پنل مدیریت پیشرفته، پرسرعت و بدون نیاز به سرور پاسارگارد بر بستر کلودفلر</sub>
-</h3>
+<h2>
+  🌌 Serverless VLESS &amp; Trojan 0-RTT Panel on Cloudflare Edge<br/>
+  <sub>پنل مدیریت نسل جدید و فضایی پاسارگارد بر بستر کلودفلر — بدون نیاز به VPS</sub>
+</h2>
 
-[Creator Channel (`@tuunnel_net`)](https://t.me/tuunnel_net) · [Quick Deploy](#quick-deploy) · [Fast-Connect Inbounds](#fast-connect-inbounds) · [Subscription API](#subscription-endpoints) · [Troubleshooting](#troubleshooting)
+<p>
+  <a href="#quick-deploy">🚀 Quick Deploy</a> •
+  <a href="#architecture">🛰️ Architecture</a> •
+  <a href="#features">✨ Features</a> •
+  <a href="#inbounds">⚡ 0-RTT Inbounds</a> •
+  <a href="#endpoints">🔗 Subscription API</a> •
+  <a href="#troubleshooting">🛠️ Troubleshooting</a>
+</p>
 
 </div>
 
 ---
 
-## Overview | معرفی پروژه
+<a id="architecture"></a>
+## 🛰️ Cosmic Edge Architecture | معماری شبکه لبه
 
-**PasarGuard Edge Panel** brings the complete PasarGuard management experience directly to **Cloudflare Workers** and **Cloudflare Pages** inside a single, zero-dependency `_worker.js` runtime. Designed for maximum speed and reliability, it combines a full Persian/English admin dashboard, an interactive user subscription portal with built-in offline SVG QR codes, and a low-latency **VLESS & Trojan WebSocket (0-RTT Early Data)** tunnel engine.
+**PasarGuard Edge** runs a complete management dashboard, smart subscription portal, offline ISO-18004 SVG QR engine, and low-latency **VLESS + Trojan WebSocket (0-RTT Early Data)** proxy core inside a single zero-dependency `_worker.js` file directly on Cloudflare's global Anycast network.
 
-**پاسارگارد کلودفلر** یک پنل مدیریت کامل و بدون نیاز به سرور مجازی (VPS) است که مستقیماً روی شبکه لبه کلودفلر اجرا می‌شود. این پروژه شامل پنل مدیریت حرفه‌ای با هویت بصری پاسارگارد، صفحه اشتراک اختصاصی کاربران با QR Code آفلاین و هسته پرسرعت **VLESS و Trojan با پشتیبانی از 0-RTT Early Data** در یک فایل واحد (`_worker.js`) است.
+**پاسارگارد کلودفلر** تمام امکانات یک پنل مدیریت حرفه‌ای، صفحه اشتراک اختصاصی با QR آفلاین و موتور پرسرعت **VLESS و Trojan با فناوری 0-RTT** را در قالب یک فایل یکپارچه (`_worker.js`) مستقیماً روی لبه شبکه جهانی کلودفلر اجرا می‌کند؛ بدون نیاز به سرور مجازی و با کمترین تاخیر ممکن.
 
 <div align="center">
-  <img src="./assets/preview.svg" alt="PasarGuard Edge Architecture" width="100%" />
+  <img src="./assets/preview.svg" alt="PasarGuard Edge Data Flow" width="100%" />
 </div>
 
 ---
 
-## Key Features | امکانات کلیدی
+<a id="features"></a>
+## ✨ Key Capabilities | قابلیت‌های کلیدی
 
-| Feature | Description | توضیحات فارسی |
-| :--- | :--- | :--- |
-| **PasarGuard Golden Lion UI** | Authentic obsidian dark & crisp light themes with full RTL Persian and LTR English switching. | رابط کاربری کامل پاسارگارد با نشان شیر طلایی، تم تیره و روشن و پشتیبانی کامل از فارسی و انگلیسی |
-| **Clean 0-User Initial State** | Starts with **0 pre-made users** and clean traffic counters so you have full control from the first login. | شروع کاملاً تمیز با **۰ کاربر** تا مدیر پنل از ابتدا کاربران واقعی خود را بسازد |
-| **0-RTT Fast-Connect Inbounds** | Pre-configured **Fast VLESS (`?ed=2560`)**, **Anycast Clean IP CDN**, and **Fast Trojan** endpoints. | اینباندهای اختصاصی پرسرعت با فناوری 0-RTT و پشتیبانی از آی‌پی تمیز کلودفلر |
-| **1-Click Domain Sync** | Automatically updates all host addresses, SNI, and Host headers to your active Worker or Custom Domain. | همگام‌سازی خودکار تمام اینباندها با دامنه ورکر یا دامنه شخصی تنها با یک کلیک |
-| **Built-In Offline QR Codes** | Generates ISO-18004 SVG QR codes locally in the browser for both Subscription URLs and individual configs. | ساخت بارکد QR آفلاین بدون نیاز به سرویس خارجی در پنل ادمین و صفحه اشتراک کاربر |
-| **Smart Subscription Router** | Serves HTML Dashboard to browsers and Base64 / Clash YAML directly to proxy clients on `/sub/<token>`. | تشخیص هوشمند مرورگر و کلاینت‌های v2rayNG، Hiddify، Streisand و Clash روی لینک اشتراک |
-| **KV & D1 Auto-Persistence** | Supports Cloudflare **KV** (`KV`) and auto-migrating **D1 SQLite** (`DB`) with multi-ProxyIP fallback. | ذخیره‌سازی پایدار در KV یا D1 کلودفلر به همراه سیستم خودکار ProxyIP برای سایت‌های کلودفلری |
+<table>
+  <thead>
+    <tr>
+      <th width="26%">Module</th>
+      <th width="37%">English Overview</th>
+      <th width="37%" align="right">توضیحات فارسی</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><b>🦁 Golden Lion UI</b></td>
+      <td>Obsidian Dark &amp; Crisp Light themes with instant RTL Persian / LTR English switching.</td>
+      <td align="right">رابط کاربری اختصاصی پاسارگارد با تم تیره و روشن و پشتیبانی کامل فارسی (راست‌چین) و انگلیسی</td>
+    </tr>
+    <tr>
+      <td><b>⚡ True 0-RTT Engine</b></td>
+      <td>Native <code>Sec-WebSocket-Protocol</code> early-data decoding for VLESS &amp; Trojan over WSS.</td>
+      <td align="right">پشتیبانی واقعی از <code>0-RTT Early Data</code> برای کاهش شدید پینگ و اتصال لحظه‌ای</td>
+    </tr>
+    <tr>
+      <td><b>🛡️ Auto ProxyIP Failover</b></td>
+      <td>Automatic retry through multi-ProxyIP fallback when connecting to Cloudflare-proxied targets.</td>
+      <td align="right">تشخیص و عبور هوشمند از سایت‌های کلودفلری با سیستم جایگزین چندگانه ProxyIP</td>
+    </tr>
+    <tr>
+      <td><b>📡 Offline SVG QR Engine</b></td>
+      <td>Zero external API calls; crisp vector QR codes generated locally for subscriptions &amp; configs.</td>
+      <td align="right">تولید کاملاً آفلاین و فوری بارکد QR بدون وابستگی به هیچ سرویس خارجی</td>
+    </tr>
+    <tr>
+      <td><b>🎯 Smart Sub Router</b></td>
+      <td>Serves interactive HTML portal to browsers and Base64 / Clash YAML to proxy apps automatically.</td>
+      <td align="right">تشخیص خودکار مرورگر و کلاینت‌های v2rayNG، Hiddify، Streisand، V2Box و Clash</td>
+    </tr>
+    <tr>
+      <td><b>💾 KV &amp; D1 Auto-Sync</b></td>
+      <td>Persistent storage via Cloudflare KV or D1 SQLite with write-throttling protection.</td>
+      <td align="right">ذخیره‌سازی پایدار در KV یا D1 با مدیریت هوشمند نرخ نوشتن برای جلوگیری از خطای Rate Limit</td>
+    </tr>
+  </tbody>
+</table>
 
 ---
 
-## Quick Deploy | آموزش نصب و راه‌اندازی سریع
+<a id="quick-deploy"></a>
+## 🚀 Quick Deploy | استقرار سریع روی کلودفلر
 
-### 1. Upload to GitHub | آپلود در گیت‌هاب
-1. Create a **Private** repository on GitHub.
-2. Upload all files from this package (`_worker.js`, `wrangler.toml`, `package.json`, `README.md`, and the `assets/` folder) directly to the **root** of your repository.
+### Step 1 — Push to GitHub | آپلود در گیت‌هاب
+1. Create a new **Private** repository on GitHub (recommended for security).
+2. Extract and upload `_worker.js`, `wrangler.toml`, `package.json`, `README.md`, `.gitignore`, and the `assets/` folder directly to the **repository root**.
 
-### 2. Deploy on Cloudflare Workers | اتصال به کلودفلر
-1. Open [Cloudflare Dashboard](https://dash.cloudflare.com/) → **Workers & Pages** → **Create** → **Import a repository**.
-2. Select your GitHub repository and click **Deploy** *(Cloudflare automatically uses `wrangler.toml` and deploys `_worker.js`)*.
+### Step 2 — Deploy on Cloudflare Workers | اتصال به کلودفلر
+1. Open **[Cloudflare Dashboard](https://dash.cloudflare.com/)** → **Workers & Pages** → **Create** → **Import a repository**.
+2. Choose your repository and click **Deploy**. Cloudflare automatically reads `wrangler.toml` and deploys `_worker.js`.
 
-### 3. Bind KV Storage (Required) | اتصال دیتابیس KV
-1. Go to **Storage & Databases** → **KV** → **Create a namespace** (e.g. `pasarguard-kv`).
+### Step 3 — Bind KV Namespace *(Required)* | اتصال دیتابیس KV
+1. Navigate to **Storage & Databases** → **KV** → **Create a namespace** (e.g. `pasarguard-kv`).
 2. Open your Worker → **Settings** → **Bindings** → **Add** → **KV Namespace**:
-   * **Variable name:** `KV` *(must be exact)*
-   * **KV namespace:** select `pasarguard-kv`
+   * **Variable name:** `KV` *(exact uppercase)*
+   * **KV namespace:** `pasarguard-kv`
 
-### 4. Set Admin Credentials | تنظیم نام کاربری و رمز عبور
-Go to **Settings** → **Variables and Secrets** and add:
-* `ADMIN_USER` = your admin username *(default: `admin`)*
-* `ADMIN_PASS` = your strong password *(default: `admin`)*
+### Step 4 — Configure Admin Secrets | تنظیم اطلاعات ورود مدیر
+Go to **Settings** → **Variables and Secrets** and configure:
+* `ADMIN_USER` → Your desired username *(default: `admin`)*
+* `ADMIN_PASS` → A strong password *(store as **Secret**)*
+* `SESSION_SECRET` *(optional)* → Random 48-character secret for HMAC-SHA256 sessions
 
-### 5. Attach Custom Domain (Recommended) | اتصال دامنه شخصی
-1. Go to **Settings** → **Domains & Routes** → **Add** → **Custom Domain** (e.g. `panel.yourdomain.com`).
-2. Log in to your panel, open **Inbounds & Hosts**, and click **Sync Domain**.
+### Step 5 — Custom Domain & Sync | دامنه شخصی و همگام‌سازی
+1. Attach a custom domain under **Settings** → **Domains & Routes** → **Add Custom Domain**.
+2. Sign in to the panel → **Inbounds & Hosts** → click **Sync Domain**.
 
 ---
 
-## Fast-Connect Inbounds | اینباندهای اختصاصی پرسرعت
+<a id="inbounds"></a>
+## ⚡ Pre-Configured 0-RTT Inbounds | اینباندهای آماده
 
-| Inbound Name | Protocol | Path | Transport | Notes |
+| Inbound Profile | Protocol | Path | Transport | Notes |
 | :--- | :---: | :--- | :---: | :--- |
-| **Fast VLESS (WS + TLS + 0-RTT)** | `VLESS` | `/vless-ws?ed=2560` | WebSocket + TLS | 0-RTT Early Data via `Sec-WebSocket-Protocol` |
-| **Fast CDN Clean IP (VLESS 0-RTT)** | `VLESS` | `/vless-ws?ed=2560` | WebSocket + TLS | Uses Anycast Clean IP (`104.16.132.229`) + Worker SNI |
-| **Fast Trojan (WS + TLS + 0-RTT)** | `Trojan` | `/trojan-ws?ed=2560` | WebSocket + TLS | High-speed SHA-224 authenticated Trojan tunnel |
+| **Fast VLESS (0-RTT)** | `VLESS` | `/vless-ws?ed=2560` | WSS + TLS | Direct Worker / Custom Domain |
+| **Fast CDN Clean IP** | `VLESS` | `/vless-ws?ed=2560` | WSS + TLS | Anycast Clean IP + Worker SNI |
+| **Fast Trojan (0-RTT)** | `Trojan` | `/trojan-ws?ed=2560` | WSS + TLS | SHA-224 Auth + Zero-Header Relay |
 
 ---
 
-## Subscription Endpoints | لینک‌های خروجی اشتراک
+<a id="endpoints"></a>
+## 🔗 Subscription & Health Endpoints | آدرس‌های اشتراک و وضعیت
 
-| Endpoint | Output Format | Compatible Clients |
+| Endpoint | Format | Compatible Clients |
 | :--- | :--- | :--- |
-| `/sub/<token>` | Smart Auto (HTML / V2Ray / Clash) | Browsers, v2rayNG, Hiddify, Streisand, V2Box, Clash |
-| `/sub/<token>/v2ray` | Base64 Plain Text | v2rayNG, Hiddify, v2rayN, Shadowrocket, Nekoray |
+| `/sub/<token>` | Smart Auto | Browsers (Portal), v2rayNG, Hiddify, V2Box, Streisand, Clash |
+| `/sub/<token>/v2ray` | Base64 Text | v2rayNG, v2rayN, Hiddify, Shadowrocket, Nekoray |
 | `/sub/<token>/clash` | Clash / Mihomo YAML | Clash Verge Rev, Mihomo, Stash, Clash Meta |
-| `/sub/<token>/json` | JSON Metadata | Bots, billing panels & custom integrations |
+| `/sub/<token>/json` | JSON Metadata | Telegram bots, billing panels, custom scripts |
+| `/health` | JSON Status | Uptime monitors & deployment verification |
 
 ---
 
-## Environment Variables & Bindings | متغیرهای محیطی
+<details>
+<summary><b>⚙️ Environment Variables &amp; Bindings Reference | جدول متغیرهای محیطی (کلیک کنید)</b></summary>
+<br/>
 
-| Variable / Binding | Type | Required | Purpose |
+| Name | Type | Required | Description |
 | :--- | :--- | :---: | :--- |
-| `KV` | KV Namespace | **Yes** | Persistent storage for users, traffic, and settings |
-| `DB` | D1 Database | Optional | Auto-initialized SQLite fallback (`kv_store` table) |
-| `ADMIN_USER` | Plaintext Var | Recommended | Owner admin login username (default: `admin`) |
-| `ADMIN_PASS` | Secret Var | Recommended | Owner admin login password (default: `admin`) |
-| `SESSION_SECRET` | Secret Var | Optional | Custom HMAC-SHA256 secret key for session tokens |
+| `KV` | KV Namespace | **Yes** | Primary storage for users, traffic &amp; settings |
+| `DB` | D1 Database | Optional | Auto-migrating SQLite storage (`kv_store` table) |
+| `ADMIN_USER` | Text Var | Recommended | Owner username (default: `admin`) |
+| `ADMIN_PASS` | Secret | Recommended | Owner password (default: `admin`) |
+| `SESSION_SECRET` | Secret | Optional | Custom HMAC-SHA256 signing secret |
 
----
+</details>
 
-## Troubleshooting | رفع مشکلات احتمالی
+<details>
+<summary id="troubleshooting"><b>🛠️ Troubleshooting | عیب‌یابی و رفع مشکلات احتمالی (کلیک کنید)</b></summary>
+<br/>
 
-* **Build fails in Cloudflare CI/CD:** Ensure `_worker.js` and `wrangler.toml` are in the **root** of your GitHub repository (not inside a subfolder).
-* **Login session expires or users reset:** Make sure a **KV Namespace** with the exact binding name **`KV`** is attached under **Settings → Bindings**.
-* **Cloudflare-hosted websites fail to open through tunnel:** Verify **Proxy IP** in **Settings → Connection** is set (default: `proxyip.fxxk.dedyn.io:443`).
+* **Cloudflare Error 1101:** Check live logs via `npx wrangler tail --status error` and verify `_worker.js` is located in the root directory.
+* **Users disappear or session logs out:** Verify a KV namespace is bound with the exact variable name **`KV`** under **Settings → Bindings**.
+* **Cloudflare-proxied websites don't open through tunnel:** Open **Settings → Connection** inside the panel and set a working **Proxy IP** (supports comma-separated fallback list).
+* **Custom domain not reflected in configs:** Open **Inbounds & Hosts** and click **Sync Domain**.
+
+</details>
 
 ---
 
 <div align="center">
 
-<a href="https://t.me/tuunnel_net">
-  <img src="https://img.shields.io/badge/Join%20Creator%20Channel-@tuunnel__net-26A5E4?style=for-the-badge&logo=telegram&logoColor=white" alt="Creator Channel @tuunnel_net" />
-</a>
+<img src="./assets/logo.svg" alt="PasarGuard Logo" width="56" />
 
 <br/>
-<sub>Engineered for high-speed edge networking · Powered by <b>PasarGuard</b></sub>
+
+[![Join Channel](https://img.shields.io/badge/JOIN%20OFFICIAL%20CHANNEL-@tuunnel__net-0EA5E9?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/tuunnel_net)
+
+<sub>Crafted for ultra-low-latency edge networking • Powered by <b>PasarGuard Edge</b></sub>
 
 </div>
