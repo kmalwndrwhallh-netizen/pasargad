@@ -8,13 +8,13 @@
 [![Cloudflare Edge](https://img.shields.io/badge/RUNTIME-CLOUDFLARE%20EDGE%20%2B%20CRON-F38020?style=for-the-badge&logo=cloudflare&logoColor=white)](https://workers.cloudflare.com/)
 [![Protocols](https://img.shields.io/badge/CORE-VLESS%20%7C%20TROJAN%20%7C%20SOCKS5%20%7C%20HTTP%20%7C%20WARP-6366F1?style=for-the-badge)](#features)
 [![Dual Bot](https://img.shields.io/badge/BOTS-CHANNEL%20BOT%20%2B%20ALERT%20BOT-A855F7?style=for-the-badge)](#features)
-[![Release](https://img.shields.io/badge/RELEASE-v7.0%20APEX-10B981?style=for-the-badge)](#deploy)
+[![Release](https://img.shields.io/badge/RELEASE-v8.0%20PRO-10B981?style=for-the-badge)](#deploy)
 
-<h1>PasarGuard Edge v7 APEX</h1>
+<h1>PasarGuard Edge v8 PRO</h1>
 <p><b>پنل مدیریت و تانل تمام‌عیار کلودفلر با موتور پروکسی خارجی، ربات کانال مستقل و ضد فیلترینگ — بدون نیاز به VPS</b></p>
 
 <p>
-  <a href="#features">⚡ امکانات نسخه ۷</a> •
+  <a href="#features">⚡ امکانات نسخه ۸</a> •
   <a href="#architecture">🛰️ معماری شبکه</a> •
   <a href="#deploy">🚀 راه‌اندازی ۲ دقیقه‌ای</a> •
   <a href="#endpoints">🔗 لینک‌های اشتراک</a>
@@ -27,7 +27,7 @@
 <a id="architecture"></a>
 ## 🛰️ Architecture | معماری شبکه لبه
 
-**PasarGuard Edge v7 APEX** یک هسته یکپارچه (`_worker.js`) روی شبکه جهانی کلودفلر است که علاوه بر تانل پرسرعت VLESS و Trojan، از **پروکسی‌های خارجی HTTP CONNECT، SOCKS5 و ProxyIP** با تشخیص خودکار پروتکل، پینگ و کشور پشتیبانی می‌کند و دو ربات تلگرام کاملاً مستقل (**ربات کانال زمان‌بندی‌شده** + **ربات هشدار ادمین**) را به‌صورت بومی اجرا می‌کند.
+**PasarGuard Edge v8 PRO** یک هسته یکپارچه (`_worker.js`) روی شبکه جهانی کلودفلر است که علاوه بر تانل پرسرعت VLESS و Trojan، از **پروکسی‌های خارجی HTTP CONNECT، SOCKS5 و ProxyIP** با تشخیص خودکار پروتکل، پینگ و کشور پشتیبانی می‌کند و دو ربات تلگرام کاملاً مستقل (**ربات کانال زمان‌بندی‌شده** + **ربات هشدار ادمین**) را به‌صورت بومی اجرا می‌کند.
 
 <div align="center">
   <img src="./assets/preview.svg" alt="PasarGuard Edge v6 Architecture" width="100%" />
@@ -36,7 +36,7 @@
 ---
 
 <a id="features"></a>
-## ⚡ Flagship Capabilities | امکانات کامل نسخه ۷ اپکس
+## ⚡ Flagship Capabilities | امکانات کامل نسخه ۸ پرو
 
 <table>
   <thead>
@@ -73,14 +73,19 @@
       <td align="right">پروکسی زنجیره‌ای برای تثبیت آی‌پی ثابت (ترید و هوش مصنوعی) + دور زدن سایت‌های ایران، ضدتبلیغ، مسدودسازی QUIC و DNS امن</td>
     </tr>
     <tr>
-      <td><b>✨ Holo Glass UI · 5 Skins · Ctrl+K</b></td>
-      <td>Aurora glassmorphism UI with 5 live themes (Cosmic Gold, Cyber Neon, Emerald Matrix, Royal Amethyst, Porcelain), Live Animated Edge Topology Map, Spotlight Command Center (<code>Ctrl+K</code>), custom Sub Portal announcement banner &amp; 1-click app import bar.</td>
-      <td align="right">طراحی شیشه‌ای هولوگرافیک با ۵ تم زنده، نقشه زنده و متحرک ترافیک در داشبورد، منوی فرمان سریع (<code>Ctrl+K</code>)، اطلاعیه اختصاصی روی صفحه اشتراک و دکمه‌های ایمپورت مستقیم v2rayNG / Hiddify / Streisand / Clash</td>
+      <td><b>🧩 External Config Aggregator &amp; REST API</b></td>
+      <td>Merge external VPS configs (<code>VLESS / Reality / Hysteria2 / VMess / TUIC</code>) inside every user's <code>/sub</code> + generate <code>X-API-Key</code> for automated sales bots &amp; scripts.</td>
+      <td align="right">ادغام خودکار کانفیگ‌های خارجی (مثل Reality و Hysteria2) داخل لینک ساب همه کاربران + کلید <code>X-API-Key</code> برای اتصال ربات فروش و اسکریپت</td>
     </tr>
     <tr>
-      <td><b>🔥 1-Click Real Auto-WARP &amp; AmneziaWG</b></td>
-      <td>Generates genuine X25519 keys &amp; registers real Cloudflare WARP accounts in 1 click (zero external tools!) + Iran ISP Fragment presets (MCI, Irancell, TCI, Shatel) + live Speed/Jitter Test &amp; URI Decoder.</td>
-      <td align="right">ساخت خودکار اکانت واقعی WARP با یک کلیک (بدون نیاز به wgcf!) با کلید X25519 و Reserved واقعی + پریست ضد فیلترینگ اپراتورهای ایران + تست سرعت زنده و آنالیزور کانفیگ</td>
+      <td><b>⏱️ Auto Traffic Reset &amp; Quick Trial</b></td>
+      <td>Per-user daily/weekly/monthly quota auto-reset via Cron, 1-click <b>Quick Trial</b> generator, <b>Clone User</b>, <b>Export CSV</b>, background <b>Proxy Auto-Heal</b> &amp; 90% quota / expiry Telegram alerts.</td>
+      <td align="right">ریست خودکار حجم روزانه/هفتگی/ماهانه روی Cron، ساخت تست ۱روزه یک‌کلیک، کپی کاربر، خروجی CSV، تست خودکار پس‌زمینه پروکسی‌ها و هشدار ۹۰٪ حجم/انقضا در تلگرام</td>
+    </tr>
+    <tr>
+      <td><b>🔥 1-Click Auto WARP, Speedtest &amp; URI Decoder</b></td>
+      <td>Generates genuine X25519 keys &amp; registers real Cloudflare WARP accounts in 1 click (no wgcf!), Iran ISP Fragment presets (MCI, Irancell, TCI, Shatel), live Edge Speed/Jitter Test &amp; Config URI Decoder.</td>
+      <td align="right">ساخت خودکار اکانت واقعی WARP با یک کلیک (بدون نیاز به wgcf!) + پریست ضد فیلترینگ اپراتورهای ایران + تست سرعت و جیتر زنده + آنالیزور کانفیگ</td>
     </tr>
     <tr>
       <td><b>🕵️ Stealth + Admin Alert Bot</b></td>
@@ -131,6 +136,6 @@
 
 [![Join Channel](https://img.shields.io/badge/OFFICIAL%20CHANNEL-@tuunnel__net-0EA5E9?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/tuunnel_net)
 
-<sub><b>PasarGuard Edge v7 APEX</b> — External Proxy Auto-Detect · Dual Telegram Bots · Zero VPS</sub>
+<sub><b>PasarGuard Edge v8 PRO</b> — External Proxy Auto-Detect · Dual Telegram Bots · Zero VPS</sub>
 
 </div>
