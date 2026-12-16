@@ -457,7 +457,6 @@ async function createInitialState(env = {}, activeHost = "") {
     settings: {
       panelName: "PasarGuard",
       panelTitle: "PasarGuard Management Dashboard",
-      panelVersion: "5.6.0-cf",
       subPath: "sub",
       subDomain: "",
       defaultProtocol: "vless",
@@ -470,11 +469,81 @@ async function createInitialState(env = {}, activeHost = "") {
       telegramChatId: "",
       hwidEnabled: false,
       onboardingDone: false,
+      panelVersion: "6.0.0-ultra",
       fragment: {
         enabled: true,
         packets: "tlshello",
         length: "10-20",
         interval: "10-20"
+      },
+      routing: {
+        bypassIran: true,
+        bypassLan: true,
+        blockAds: true,
+        blockMalware: true,
+        blockPorn: false,
+        blockQuic: true,
+        remoteDns: "https://dns.google/dns-query",
+        customDirect: "",
+        customProxy: "",
+        customBlock: ""
+      },
+      chainProxy: {
+        enabled: false,
+        name: "Static Chain IP",
+        uri: ""
+      },
+      warp: {
+        enabled: false,
+        endpoint: "162.159.192.1:2408",
+        privateKey: "",
+        publicKey: "bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=",
+        addressV4: "172.16.0.2/32",
+        addressV6: "2606:4700:110:8a36:df92:102a:9602:fa18/128",
+        reserved: "0,0,0",
+        mtu: 1280,
+        noiseCount: "10-20",
+        noiseSize: "50-100",
+        noiseDelay: "10-30",
+        amneziaJc: 4,
+        amneziaJmin: 40,
+        amneziaJmax: 70
+      },
+      stealth: {
+        enabled: false,
+        secretPath: "/admin-edge",
+        decoyMode: "cloud-status",
+        decoyUrl: "https://example.com"
+      },
+      telegramAlerts: {
+        onLogin: true,
+        onLoginFail: true,
+        onUserCreate: true,
+        onBackup: false
+      },
+      lastOrigin: "",
+      channelBot: {
+        enabled: false,
+        token: "",
+        channel: "",
+        intervalMinutes: 60,
+        usernamePrefix: "pg-ch",
+        trafficLimitGb: 10,
+        expireDays: 1,
+        proxyIds: [],
+        replacePrevious: true,
+        includeQr: true,
+        captionTemplate: "<b>⚡ {panel} | Free Edge Config</b>\n\n👤 Account: <code>{username}</code>\n📊 Quota: <b>{limit}</b>  •  ⏳ Expire: <b>{expire}</b>\n🔗 Subscription:\n<code>{sub_url}</code>\n\n📣 {channel}",
+        btnSubText: "🔗 دریافت اشتراک / Subscription",
+        btnChannelText: "📣 عضویت در کانال",
+        lastRunAt: 0,
+        nextRunAt: 0,
+        lastUserId: "",
+        lastMessageId: 0,
+        pendingDeleteUserIds: [],
+        successCount: 0,
+        errorCount: 0,
+        lastError: ""
       },
       scanner: {
         enabled: true,
@@ -657,6 +726,44 @@ var Store = class {
     state.proxies = state.proxies || [];
     state.settings.scanner = state.settings.scanner || { enabled: true, autoScanMinutes: 30, maxCleanIps: 5, autoApply: true, cleanIps: [], lastScanAt: 0 };
     state.settings.fragment = state.settings.fragment || { enabled: true, packets: "tlshello", length: "10-20", interval: "10-20" };
+    state.settings.routing = {
+      bypassIran: true, bypassLan: true, blockAds: true, blockMalware: true, blockPorn: false, blockQuic: true,
+      remoteDns: "https://dns.google/dns-query", customDirect: "", customProxy: "", customBlock: "",
+      ...(state.settings.routing || {})
+    };
+    state.settings.chainProxy = { enabled: false, name: "Static Chain IP", uri: "", ...(state.settings.chainProxy || {}) };
+    state.settings.warp = {
+      enabled: false, endpoint: "162.159.192.1:2408", privateKey: "", publicKey: "bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=",
+      addressV4: "172.16.0.2/32", addressV6: "2606:4700:110:8a36:df92:102a:9602:fa18/128", reserved: "0,0,0", mtu: 1280,
+      noiseCount: "10-20", noiseSize: "50-100", noiseDelay: "10-30", amneziaJc: 4, amneziaJmin: 40, amneziaJmax: 70,
+      ...(state.settings.warp || {})
+    };
+    state.settings.stealth = { enabled: false, secretPath: "/admin-edge", decoyMode: "cloud-status", decoyUrl: "https://example.com", ...(state.settings.stealth || {}) };
+    state.settings.telegramAlerts = { onLogin: true, onLoginFail: true, onUserCreate: true, onBackup: false, ...(state.settings.telegramAlerts || {}) };
+    state.settings.channelBot = {
+      enabled: false,
+      token: "",
+      channel: "",
+      intervalMinutes: 60,
+      usernamePrefix: "pg-ch",
+      trafficLimitGb: 10,
+      expireDays: 1,
+      proxyIds: [],
+      replacePrevious: true,
+      includeQr: true,
+      captionTemplate: "<b>⚡ {panel} | Free Edge Config</b>\n\n👤 Account: <code>{username}</code>\n📊 Quota: <b>{limit}</b>  •  ⏳ Expire: <b>{expire}</b>\n🔗 Subscription:\n<code>{sub_url}</code>\n\n📣 {channel}",
+      btnSubText: "🔗 دریافت اشتراک / Subscription",
+      btnChannelText: "📣 عضویت در کانال",
+      lastRunAt: 0,
+      nextRunAt: 0,
+      lastUserId: "",
+      lastMessageId: 0,
+      pendingDeleteUserIds: [],
+      successCount: 0,
+      errorCount: 0,
+      lastError: "",
+      ...(state.settings.channelBot || {})
+    };
     state.traffic = state.traffic || [];
     state.auditLog = state.auditLog || [];
     cache.state = state;
@@ -763,6 +870,9 @@ function b64(input) {
 function enc22(value) {
   return encodeURIComponent(String(value ?? ""));
 }
+function splitDomainList(str) {
+  return String(str || "").split(/[\r\n,;\s]+/).map((s) => s.trim().toLowerCase()).filter((s) => s && /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(s));
+}
 function resolveHostDomain(val, activeHost) {
   const s = String(val || "").trim();
   if (!s || s === "edge.pasarguard-cf.workers.dev" || s === "your-worker.workers.dev" || s === "auto") {
@@ -774,6 +884,57 @@ function appendQueryParam(path, key, val) {
   const base = String(path || "/vless-ws?ed=2560");
   if (!val) return base;
   return base + (base.includes("?") ? "&" : "?") + `${encodeURIComponent(key)}=${encodeURIComponent(val)}`;
+}
+function parseChainProxyUri(uri) {
+  const raw = String(uri || "").trim();
+  if (!raw) return null;
+  try {
+    if (raw.startsWith("socks5://") || raw.startsWith("socks://")) {
+      const u = new URL(raw.replace(/^socks:/, "socks5:"));
+      return {
+        type: "socks5",
+        server: u.hostname,
+        port: Number(u.port) || 1080,
+        username: decodeURIComponent(u.username || ""),
+        password: decodeURIComponent(u.password || "")
+      };
+    }
+    if (raw.startsWith("vless://")) {
+      const u = new URL(raw.replace(/^vless:/, "https:"));
+      const q = u.searchParams;
+      return {
+        type: "vless",
+        uuid: decodeURIComponent(u.username || ""),
+        server: u.hostname,
+        port: Number(u.port) || 443,
+        security: q.get("security") || "tls",
+        sni: q.get("sni") || u.hostname,
+        network: q.get("type") || "tcp",
+        path: q.get("path") || "/",
+        host: q.get("host") || u.hostname,
+        fp: q.get("fp") || "chrome",
+        pbk: q.get("pbk") || "",
+        sid: q.get("sid") || "",
+        flow: q.get("flow") || ""
+      };
+    }
+    if (raw.startsWith("trojan://")) {
+      const u = new URL(raw.replace(/^trojan:/, "https:"));
+      const q = u.searchParams;
+      return {
+        type: "trojan",
+        password: decodeURIComponent(u.username || ""),
+        server: u.hostname,
+        port: Number(u.port) || 443,
+        sni: q.get("sni") || u.hostname,
+        network: q.get("type") || "tcp",
+        path: q.get("path") || "/",
+        host: q.get("host") || u.hostname,
+        fp: q.get("fp") || "chrome"
+      };
+    }
+  } catch {}
+  return null;
 }
 function buildLinks(user, hosts, settings = {}, activeHost = "", proxies = []) {
   const links = [];
@@ -862,8 +1023,54 @@ function buildLinks(user, hosts, settings = {}, activeHost = "", proxies = []) {
 function buildV2raySubscription(links) {
   return b64(links.map((l) => l.uri).join("\n"));
 }
+function buildWarpExports(settings = {}, user = null) {
+  const w = settings.warp || {};
+  const ep = String(w.endpoint || "162.159.192.1:2408").trim();
+  const priv = String(w.privateKey || "GENERATE_OR_PASTE_YOUR_WARP_PRIVATE_KEY").trim();
+  const pub = String(w.publicKey || "bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=").trim();
+  const v4 = String(w.addressV4 || "172.16.0.2/32").trim();
+  const v6 = String(w.addressV6 || "2606:4700:110:8a36:df92:102a:9602:fa18/128").trim();
+  const res = String(w.reserved || "0,0,0").trim();
+  const mtu = Number(w.mtu) || 1280;
+  const label = `${settings.panelName || "PasarGuard"} | WARP Pro${user ? " (" + user.username + ")" : ""}`;
+  const params = new URLSearchParams();
+  params.set("address", `${v4},${v6}`);
+  params.set("publickey", pub);
+  params.set("reserved", res);
+  params.set("mtu", String(mtu));
+  if (w.noiseCount) params.set("wnoisecount", String(w.noiseCount));
+  if (w.noiseSize) params.set("wnoisesize", String(w.noiseSize));
+  if (w.noiseDelay) params.set("wnoisedelay", String(w.noiseDelay));
+  const uri = `wireguard://${enc22(priv)}@${ep}?${params.toString()}#${enc22(label)}`;
+  const confLines = [
+    "[Interface]",
+    `PrivateKey = ${priv}`,
+    `Address = ${v4}, ${v6}`,
+    `DNS = 1.1.1.1, 8.8.8.8`,
+    `MTU = ${mtu}`,
+    `Jc = ${Number(w.amneziaJc) || 4}`,
+    `Jmin = ${Number(w.amneziaJmin) || 40}`,
+    `Jmax = ${Number(w.amneziaJmax) || 70}`,
+    `S1 = 0`,
+    `S2 = 0`,
+    `H1 = 1`,
+    `H2 = 2`,
+    `H3 = 3`,
+    `H4 = 4`,
+    "",
+    "[Peer]",
+    `PublicKey = ${pub}`,
+    `AllowedIPs = 0.0.0.0/0, ::/0`,
+    `Endpoint = ${ep}`,
+    `PersistentKeepalive = 25`
+  ];
+  const amneziaConf = confLines.join("\n");
+  return { uri, amneziaConf, endpoint: ep };
+}
 function buildFragmentJson(links, user, settings = {}) {
   const frag = settings.fragment || { enabled: true, packets: "tlshello", length: "10-20", interval: "10-20" };
+  const rt = settings.routing || {};
+  const chain = settings.chainProxy && settings.chainProxy.enabled ? parseChainProxyUri(settings.chainProxy.uri) : null;
   const first = links.find((l) => l.protocol === "vless") || links[0];
   if (!first) return JSON.stringify({ error: "No active links" }, null, 2);
   const p = new URL(first.uri.replace(/^vless:\/?\/?/, "https://").replace(/^trojan:\/?\/?/, "https://"));
@@ -872,8 +1079,8 @@ function buildFragmentJson(links, user, settings = {}) {
   const wsHost = params.get("host") || sni;
   const wsPath = params.get("path") || "/vless-ws?ed=2560";
   const fp = params.get("fp") || "chrome";
-  const outbound = {
-    tag: "proxy",
+  const edgeOutbound = {
+    tag: chain ? "edge-tunnel" : "proxy",
     protocol: first.protocol,
     settings: first.protocol === "vless"
       ? { vnext: [{ address: p.hostname, port: Number(p.port) || 443, users: [{ id: user.uuid, encryption: "none" }] }] }
@@ -894,42 +1101,87 @@ function buildFragmentJson(links, user, settings = {}) {
       sockopt: { dialerProxy: "fragment", tcpKeepAliveIdle: 100, tcpNoDelay: true }
     }
   };
+  const outbounds = [];
+  if (chain) {
+    if (chain.type === "socks5") {
+      outbounds.push({
+        tag: "proxy",
+        protocol: "socks",
+        settings: { servers: [{ address: chain.server, port: chain.port, ...(chain.username ? { users: [{ user: chain.username, pass: chain.password }] } : {}) }] },
+        streamSettings: { sockopt: { dialerProxy: "edge-tunnel" } }
+      });
+    } else if (chain.type === "vless") {
+      outbounds.push({
+        tag: "proxy",
+        protocol: "vless",
+        settings: { vnext: [{ address: chain.server, port: chain.port, users: [{ id: chain.uuid, encryption: "none", ...(chain.flow ? { flow: chain.flow } : {}) }] }] },
+        streamSettings: {
+          network: chain.network || "tcp",
+          security: chain.security || "tls",
+          ...(chain.security === "reality"
+            ? { realitySettings: { serverName: chain.sni, fingerprint: chain.fp, publicKey: chain.pbk, shortId: chain.sid } }
+            : { tlsSettings: { serverName: chain.sni, fingerprint: chain.fp } }),
+          sockopt: { dialerProxy: "edge-tunnel" }
+        }
+      });
+    } else if (chain.type === "trojan") {
+      outbounds.push({
+        tag: "proxy",
+        protocol: "trojan",
+        settings: { servers: [{ address: chain.server, port: chain.port, password: chain.password }] },
+        streamSettings: { network: chain.network || "tcp", security: "tls", tlsSettings: { serverName: chain.sni, fingerprint: chain.fp }, sockopt: { dialerProxy: "edge-tunnel" } }
+      });
+    }
+  }
+  outbounds.push(edgeOutbound);
+  outbounds.push(
+    {
+      tag: "fragment",
+      protocol: "freedom",
+      settings: {
+        domainStrategy: "UseIP",
+        fragment: {
+          packets: frag.packets || "tlshello",
+          length: frag.length || "10-20",
+          interval: frag.interval || "10-20"
+        }
+      },
+      streamSettings: { sockopt: { tcpNoDelay: true, tcpKeepAliveIdle: 100 } }
+    },
+    { tag: "direct", protocol: "freedom" },
+    { tag: "block", protocol: "blackhole" }
+  );
+  const rules = [];
+  if (rt.blockQuic !== false) rules.push({ type: "field", port: "443", network: "udp", outboundTag: "block" });
+  const blockDomains = [...splitDomainList(rt.customBlock)];
+  if (rt.blockAds !== false) blockDomains.push("geosite:category-ads-all");
+  if (rt.blockMalware !== false) blockDomains.push("geosite:malware", "geosite:phishing");
+  if (rt.blockPorn) blockDomains.push("geosite:category-porn");
+  if (blockDomains.length) rules.push({ type: "field", domain: blockDomains, outboundTag: "block" });
+  const customProxy = splitDomainList(rt.customProxy);
+  if (customProxy.length) rules.push({ type: "field", domain: customProxy, outboundTag: "proxy" });
+  const directDomains = [...splitDomainList(rt.customDirect)];
+  const directIps = [];
+  if (rt.bypassLan !== false) { directIps.push("geoip:private"); directDomains.push("geosite:private"); }
+  if (rt.bypassIran !== false) { directIps.push("geoip:ir"); directDomains.push("geosite:ir"); }
+  if (directIps.length) rules.push({ type: "field", ip: directIps, outboundTag: "direct" });
+  if (directDomains.length) rules.push({ type: "field", domain: directDomains, outboundTag: "direct" });
+
   const cfg = {
-    remarks: `${settings.panelName || "PasarGuard"} | Fragment Anti-DPI (${user.username})`,
+    remarks: `${settings.panelName || "PasarGuard"} | ${chain ? "Chain Static IP + " : ""}Fragment (${user.username})`,
     log: { loglevel: "warning" },
-    dns: { servers: ["https+local://1.1.1.1/dns-query", "1.1.1.1", "8.8.8.8"] },
+    dns: { servers: [rt.remoteDns || "https+local://1.1.1.1/dns-query", "1.1.1.1", "8.8.8.8"] },
     inbounds: [
       { tag: "socks", port: 10808, listen: "127.0.0.1", protocol: "socks", sniffing: { enabled: true, destOverride: ["http", "tls"] }, settings: { udp: true } }
     ],
-    outbounds: [
-      outbound,
-      {
-        tag: "fragment",
-        protocol: "freedom",
-        settings: {
-          domainStrategy: "UseIP",
-          fragment: {
-            packets: frag.packets || "tlshello",
-            length: frag.length || "10-20",
-            interval: frag.interval || "10-20"
-          }
-        },
-        streamSettings: { sockopt: { tcpNoDelay: true, tcpKeepAliveIdle: 100 } }
-      },
-      { tag: "direct", protocol: "freedom" },
-      { tag: "block", protocol: "blackhole" }
-    ],
-    routing: {
-      domainStrategy: "IPIfNonMatch",
-      rules: [
-        { type: "field", ip: ["geoip:private", "geoip:ir"], outboundTag: "direct" },
-        { type: "field", domain: ["geosite:private", "geosite:ir"], outboundTag: "direct" }
-      ]
-    }
+    outbounds,
+    routing: { domainStrategy: "IPIfNonMatch", rules }
   };
   return JSON.stringify(cfg, null, 2);
 }
 function buildSingboxSubscription(links, user, settings = {}) {
+  const rt = settings.routing || {};
+  const chain = settings.chainProxy && settings.chainProxy.enabled ? parseChainProxyUri(settings.chainProxy.uri) : null;
   const outbounds = [];
   const tags = [];
   links.forEach((link, idx) => {
@@ -959,32 +1211,54 @@ function buildSingboxSubscription(links, user, settings = {}) {
       outbounds.push(base);
     } catch {}
   });
+  if (chain && tags.length) {
+    const cTag = `🔗 ${settings.chainProxy.name || "Static Chain IP"}`;
+    const cOut = { tag: cTag, detour: "auto", server: chain.server, server_port: chain.port };
+    if (chain.type === "socks5") {
+      cOut.type = "socks";
+      cOut.version = "5";
+      if (chain.username) { cOut.username = chain.username; cOut.password = chain.password; }
+      outbounds.unshift(cOut);
+      tags.unshift(cTag);
+    } else if (chain.type === "vless" || chain.type === "trojan") {
+      cOut.type = chain.type;
+      if (chain.type === "vless") cOut.uuid = chain.uuid; else cOut.password = chain.password;
+      cOut.tls = { enabled: true, server_name: chain.sni, utls: { enabled: true, fingerprint: chain.fp || "chrome" } };
+      outbounds.unshift(cOut);
+      tags.unshift(cTag);
+    }
+  }
+  const rules = [];
+  if (rt.blockQuic !== false) rules.push({ protocol: "quic", outbound: "block" });
+  const customBlock = splitDomainList(rt.customBlock);
+  if (customBlock.length) rules.push({ domain_suffix: customBlock, outbound: "block" });
+  const customProxy = splitDomainList(rt.customProxy);
+  if (customProxy.length) rules.push({ domain_suffix: customProxy, outbound: "select" });
+  if (rt.bypassLan !== false) rules.push({ ip_is_private: true, outbound: "direct" });
+  if (rt.bypassIran !== false) rules.push({ domain_suffix: [".ir"], outbound: "direct" });
+  const customDirect = splitDomainList(rt.customDirect);
+  if (customDirect.length) rules.push({ domain_suffix: customDirect, outbound: "direct" });
+
   const cfg = {
     log: { level: "warn", timestamp: true },
     dns: {
       servers: [
-        { tag: "remote", address: "https://1.1.1.1/dns-query", detour: "select" },
+        { tag: "remote", address: rt.remoteDns || "https://dns.google/dns-query", detour: "select" },
         { tag: "local", address: "local", detour: "direct" }
       ],
-      rules: [{ geosite: "ir", server: "local" }]
+      rules: rt.bypassIran !== false ? [{ domain_suffix: [".ir"], server: "local" }] : []
     },
     inbounds: [
       { type: "mixed", tag: "mixed-in", listen: "127.0.0.1", listen_port: 2080, sniff: true }
     ],
     outbounds: [
-      { type: "selector", tag: "select", outbounds: ["auto", ...tags, "direct"], default: "auto" },
+      { type: "selector", tag: "select", outbounds: ["auto", ...tags, "direct"], default: chain ? tags[0] : "auto" },
       { type: "urltest", tag: "auto", outbounds: tags.length ? tags : ["direct"], url: "https://www.gstatic.com/generate_204", interval: "5m" },
       ...outbounds,
       { type: "direct", tag: "direct" },
       { type: "block", tag: "block" }
     ],
-    route: {
-      rules: [
-        { ip_is_private: true, outbound: "direct" },
-        { geoip: "ir", outbound: "direct" }
-      ],
-      final: "select"
-    }
+    route: { rules, final: "select" }
   };
   return JSON.stringify(cfg, null, 2);
 }
@@ -993,18 +1267,28 @@ function clashName(link, index) {
   return `"${safe} ${index + 1}"`;
 }
 function buildClashSubscription(links, user, settings = {}) {
+  const rt = settings.routing || {};
+  const chain = settings.chainProxy && settings.chainProxy.enabled ? parseChainProxyUri(settings.chainProxy.uri) : null;
   const lines = [];
   lines.push("mixed-port: 7890");
   lines.push("allow-lan: false");
   lines.push("mode: rule");
   lines.push("log-level: warning");
   lines.push("ipv6: true");
+  lines.push("dns:");
+  lines.push("  enable: true");
+  lines.push("  enhanced-mode: fake-ip");
+  lines.push("  nameserver:");
+  lines.push(`    - "${rt.remoteDns || "https://dns.google/dns-query"}"`);
   lines.push("proxies:");
   if (!links.length) lines.push("  []");
+  const proxyNames = [];
   links.forEach((link, index) => {
     const p = new URL(link.uri.replace(/^vless:\/?\/?/, "https://").replace(/^trojan:\/?\/?/, "https://"));
     const params = p.searchParams;
-    lines.push(`  - name: ${clashName(link, index)}`);
+    const nm = clashName(link, index);
+    proxyNames.push(nm);
+    lines.push(`  - name: ${nm}`);
     lines.push(`    type: ${link.protocol}`);
     lines.push(`    server: ${p.hostname}`);
     lines.push(`    port: ${p.port || 443}`);
@@ -1021,13 +1305,54 @@ function buildClashSubscription(links, user, settings = {}) {
     lines.push("      headers:");
     lines.push(`        Host: ${params.get("host") || p.hostname}`);
   });
+  let chainClashName = "";
+  if (chain && proxyNames.length) {
+    chainClashName = `"🔗 ${String(settings.chainProxy.name || "Static Chain IP").replace(/"/g, "")}"`;
+    lines.push(`  - name: ${chainClashName}`);
+    lines.push(`    type: ${chain.type}`);
+    lines.push(`    server: ${chain.server}`);
+    lines.push(`    port: ${chain.port}`);
+    if (chain.type === "socks5") {
+      if (chain.username) lines.push(`    username: "${chain.username}"`);
+      if (chain.password) lines.push(`    password: "${chain.password}"`);
+    } else if (chain.type === "vless") {
+      lines.push(`    uuid: ${chain.uuid}`);
+      lines.push("    tls: true");
+      if (chain.sni) lines.push(`    servername: ${chain.sni}`);
+    } else if (chain.type === "trojan") {
+      lines.push(`    password: "${chain.password}"`);
+      if (chain.sni) lines.push(`    sni: ${chain.sni}`);
+    }
+    lines.push('    dialer-proxy: "AUTO-FASTEST"');
+  }
   lines.push("proxy-groups:");
   lines.push('  - name: "PROXY"');
   lines.push("    type: select");
   lines.push("    proxies:");
+  if (chainClashName) lines.push(`      - ${chainClashName}`);
+  lines.push('      - "AUTO-FASTEST"');
   lines.push('      - "DIRECT"');
-  links.forEach((link, index) => lines.push(`      - ${clashName(link, index)}`));
+  proxyNames.forEach((nm) => lines.push(`      - ${nm}`));
+  lines.push('  - name: "AUTO-FASTEST"');
+  lines.push("    type: url-test");
+  lines.push('    url: "https://www.gstatic.com/generate_204"');
+  lines.push("    interval: 300");
+  lines.push("    proxies:");
+  proxyNames.forEach((nm) => lines.push(`      - ${nm}`));
   lines.push("rules:");
+  if (rt.blockQuic !== false) lines.push("  - AND,((NETWORK,UDP),(DST-PORT,443)),REJECT");
+  for (const d of splitDomainList(rt.customBlock)) lines.push(`  - DOMAIN-SUFFIX,${d},REJECT`);
+  for (const d of splitDomainList(rt.customProxy)) lines.push(`  - DOMAIN-SUFFIX,${d},PROXY`);
+  for (const d of splitDomainList(rt.customDirect)) lines.push(`  - DOMAIN-SUFFIX,${d},DIRECT`);
+  if (rt.bypassLan !== false) {
+    lines.push("  - IP-CIDR,127.0.0.0/8,DIRECT,no-resolve");
+    lines.push("  - IP-CIDR,192.168.0.0/16,DIRECT,no-resolve");
+    lines.push("  - IP-CIDR,10.0.0.0/8,DIRECT,no-resolve");
+  }
+  if (rt.bypassIran !== false) {
+    lines.push("  - DOMAIN-SUFFIX,ir,DIRECT");
+    lines.push("  - GEOIP,IR,DIRECT,no-resolve");
+  }
   lines.push("  - MATCH,PROXY");
   return lines.join("\n");
 }
@@ -1129,6 +1454,164 @@ function computeOverview(state) {
     uptime: Math.floor((now - (state.createdAt || now)) / 86400)
   };
 }
+function sendTelegramAlert(state, ctx, text) {
+  const token = String((state.settings && state.settings.telegramBot) || "").trim();
+  const chatId = String((state.settings && state.settings.telegramChatId) || "").trim();
+  if (!token || !chatId) return;
+  const task = fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/sendMessage`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ chat_id: chatId, text, parse_mode: "HTML", disable_web_page_preview: true })
+  }).catch(() => {});
+  if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(task);
+}
+function normalizeTelegramChannel(raw) {
+  let s = String(raw || "").trim();
+  if (!s) return { chatId: "", url: "", label: "" };
+  const m = s.match(/(?:https?:\/\/)?(?:t\.me|telegram\.me)\/([A-Za-z0-9_]{4,})/i);
+  if (m) {
+    return { chatId: "@" + m[1], url: "https://t.me/" + m[1], label: "@" + m[1] };
+  }
+  if (s.startsWith("@")) {
+    const uname = s.slice(1).replace(/[^A-Za-z0-9_]/g, "");
+    return { chatId: "@" + uname, url: "https://t.me/" + uname, label: "@" + uname };
+  }
+  if (/^-?\d{5,}$/.test(s)) {
+    return { chatId: s, url: "", label: s };
+  }
+  return { chatId: s, url: "", label: s };
+}
+async function tgApiCall(token, method, payload = {}) {
+  const res = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/${method}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.ok) {
+    throw new Error(data.description || `Telegram ${method} failed (${res.status})`);
+  }
+  return data.result;
+}
+async function runChannelBotOnce(state, store, ctx, origin) {
+  const ch = state.settings.channelBot || {};
+  const token = String(ch.token || "").trim();
+  const chanInput = String(ch.channel || "").trim();
+  if (!token) throw new Error("Channel Bot token is not configured");
+  if (!chanInput) throw new Error("Telegram Channel (@username or -100ID) is not configured");
+
+  let { chatId, url: chanUrl, label: chanLabel } = normalizeTelegramChannel(chanInput);
+  const chat = await tgApiCall(token, "getChat", { chat_id: chatId });
+  if (chat && chat.username) {
+    chanUrl = `https://t.me/${chat.username}`;
+    chanLabel = `@${chat.username}`;
+  } else if (chat && chat.title) {
+    chanLabel = chat.title;
+  }
+
+  const prefix = String(ch.usernamePrefix || "pg-ch").toLowerCase().replace(/[^a-z0-9_-]/g, "") || "pg-ch";
+  const randSuffix = randomToken(5).toLowerCase();
+  const username = `${prefix}-${randSuffix}`;
+  const limitGb = Math.max(0, Number(ch.trafficLimitGb) || 0);
+  const expireDays = Math.max(0, Number(ch.expireDays) || 0);
+  const proxyIds = Array.isArray(ch.proxyIds) ? ch.proxyIds : [];
+
+  const created = makeUser({
+    username,
+    dataLimit: limitGb ? `${limitGb} GB` : 0,
+    expireDuration: expireDays,
+    groups: ["standard"],
+    protocols: ["vless", "trojan"],
+    proxyIds,
+    note: `Channel Bot (${chanLabel})`
+  }, state);
+  if (created.error) throw new Error(created.error);
+  const user = created.user;
+  state.users.unshift(user);
+
+  const baseOrigin = (state.settings.subDomain && /^https?:\/\//i.test(state.settings.subDomain))
+    ? state.settings.subDomain.replace(/\/+$/, "")
+    : (state.settings.subDomain ? `https://${state.settings.subDomain.replace(/\/+$/, "")}` : (origin || state.settings.lastOrigin || "https://workers.dev"));
+  const subUrl = `${baseOrigin}/${state.settings.subPath || "sub"}/${user.subToken}`;
+  const panelName = state.settings.panelName || "PasarGuard Edge";
+  const limitStr = user.dataLimit ? formatBytes(user.dataLimit) : "Unlimited";
+  const expireStr = expireDays ? `${expireDays} Day(s)` : "Never";
+  const chanTag = chanUrl ? `<a href="${chanUrl}">${chanLabel || "Channel"}</a>` : (chanLabel || chanInput);
+
+  const tpl = String(ch.captionTemplate || "<b>⚡ {panel} | Free Edge Config</b>\n\n👤 Account: <code>{username}</code>\n📊 Quota: <b>{limit}</b>  •  ⏳ Expire: <b>{expire}</b>\n🔗 Subscription:\n<code>{sub_url}</code>\n\n📣 {channel}");
+  const caption = tpl
+    .replaceAll("{panel}", panelName)
+    .replaceAll("{username}", user.username)
+    .replaceAll("{sub_url}", subUrl)
+    .replaceAll("{limit}", limitStr)
+    .replaceAll("{expire}", expireStr)
+    .replaceAll("{channel}", chanTag);
+
+  const buttons = [];
+  const btnSub = String(ch.btnSubText || "").trim();
+  const btnChan = String(ch.btnChannelText || "").trim();
+  if (btnSub) buttons.push([{ text: btnSub, url: subUrl }]);
+  if (btnChan && chanUrl) buttons.push([{ text: btnChan, url: chanUrl }]);
+  const replyMarkup = buttons.length ? { inline_keyboard: buttons } : undefined;
+
+  let sent = null;
+  try {
+    if (ch.includeQr !== false) {
+      const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=420x420&margin=16&data=${encodeURIComponent(subUrl)}`;
+      try {
+        sent = await tgApiCall(token, "sendPhoto", {
+          chat_id: chatId,
+          photo: qrUrl,
+          caption,
+          parse_mode: "HTML",
+          ...(replyMarkup ? { reply_markup: replyMarkup } : {})
+        });
+      } catch {
+        sent = await tgApiCall(token, "sendMessage", {
+          chat_id: chatId,
+          text: caption,
+          parse_mode: "HTML",
+          disable_web_page_preview: true,
+          ...(replyMarkup ? { reply_markup: replyMarkup } : {})
+        });
+      }
+    } else {
+      sent = await tgApiCall(token, "sendMessage", {
+        chat_id: chatId,
+        text: caption,
+        parse_mode: "HTML",
+        disable_web_page_preview: true,
+        ...(replyMarkup ? { reply_markup: replyMarkup } : {})
+      });
+    }
+  } catch (err) {
+    // Rollback created user if publishing to channel fails!
+    state.users = state.users.filter((u) => u.id !== user.id);
+    ch.errorCount = (Number(ch.errorCount) || 0) + 1;
+    ch.lastError = String(err && err.message ? err.message : err).slice(0, 300);
+    await store.save(state, ctx);
+    throw err;
+  }
+
+  // Replace previous channel user cleanly
+  if (ch.replacePrevious !== false && ch.lastUserId && ch.lastUserId !== user.id) {
+    const toRemove = new Set([...(Array.isArray(ch.pendingDeleteUserIds) ? ch.pendingDeleteUserIds : []), ch.lastUserId]);
+    state.users = state.users.filter((u) => !toRemove.has(u.id));
+    ch.pendingDeleteUserIds = [];
+  }
+
+  const interval = clamp(Number(ch.intervalMinutes) || 60, 5, 10080);
+  ch.lastRunAt = nowSec();
+  ch.nextRunAt = nowSec() + interval * 60;
+  ch.lastUserId = user.id;
+  ch.lastMessageId = sent && sent.message_id ? Number(sent.message_id) : 0;
+  ch.successCount = (Number(ch.successCount) || 0) + 1;
+  ch.lastError = "";
+  state.settings.channelBot = ch;
+  audit(state, "channel-bot", "channel_bot.published", `${user.username} -> ${chanLabel}`);
+  await store.save(state, ctx);
+  return { ok: true, user: sanitizeUser(user, state, baseOrigin), subUrl, messageId: ch.lastMessageId, channelBot: ch };
+}
 function audit(state, actor, action, target) {
   state.auditLog.unshift({ id: uuidv4(), at: nowSec(), actor: actor || "system", action, target: target || "" });
   state.auditLog = state.auditLog.slice(0, 250);
@@ -1199,10 +1682,19 @@ async function handleApi({ request, env, ctx, url, state, store, session, origin
     const password = String(body.password || "");
     const admin = state.admins.find((a) => a.username.toLowerCase() === username.toLowerCase());
     if (!admin || !await verifyPassword(password, admin.passwordHash)) {
+      if (state.settings.telegramAlerts && state.settings.telegramAlerts.onLoginFail) {
+        const ip = request.headers.get("cf-connecting-ip") || "unknown";
+        sendTelegramAlert(state, ctx, `⚠️ <b>Failed Login Attempt</b>\nUser: <code>${username}</code>\nIP: <code>${ip}</code>`);
+      }
       return json({ error: "Invalid username or password" }, 401);
     }
     if (admin.isActive === false) return json({ error: "This admin account is disabled" }, 403);
     admin.lastLogin = nowSec();
+    if (state.settings.telegramAlerts && state.settings.telegramAlerts.onLogin) {
+      const ip = request.headers.get("cf-connecting-ip") || "unknown";
+      const colo = (request.cf && request.cf.colo) || "EDGE";
+      sendTelegramAlert(state, ctx, `🔐 <b>Admin Login</b>\nUser: <code>${admin.username}</code>\nIP: <code>${ip}</code> (${colo})`);
+    }
     await store.save(state, ctx);
     const secure = url.protocol === "https:";
     return json(
@@ -1302,6 +1794,9 @@ async function handleApi({ request, env, ctx, url, state, store, session, origin
     if (result.error) return json({ error: result.error }, 400);
     state.users.unshift(result.user);
     audit(state, actor, "user.created", result.user.username);
+    if (state.settings.telegramAlerts && state.settings.telegramAlerts.onUserCreate) {
+      sendTelegramAlert(state, ctx, `👤 <b>New User Created</b>\nUsername: <code>${result.user.username}</code>\nLimit: ${result.user.dataLimit ? formatBytes(result.user.dataLimit) : "Unlimited"}\nSub: ${origin}/${state.settings.subPath || "sub"}/${result.user.subToken}`);
+    }
     await store.save(state, ctx);
     return json({ user: sanitizeUser(result.user, state, origin) }, 201);
   }
@@ -1371,6 +1866,7 @@ async function handleApi({ request, env, ctx, url, state, store, session, origin
         clashUrl: `${subBase}/clash`,
         fragmentUrl: `${subBase}/fragment`,
         singboxUrl: `${subBase}/singbox`,
+        warpUrl: `${subBase}/warp`,
         links
       });
     }
@@ -1588,7 +2084,12 @@ async function handleApi({ request, env, ctx, url, state, store, session, origin
       "telegramChatId",
       "hwidEnabled",
       "onboardingDone",
-      "fragment"
+      "fragment",
+      "routing",
+      "chainProxy",
+      "warp",
+      "stealth",
+      "telegramAlerts"
     ];
     for (const key of editable) if (body[key] !== void 0) state.settings[key] = body[key];
     if (state.settings.subPath) state.settings.subPath = String(state.settings.subPath).replace(/[^a-zA-Z0-9_-]/g, "");
@@ -1604,63 +2105,232 @@ async function handleApi({ request, env, ctx, url, state, store, session, origin
     return json({ ok: true, secret: state.settings.sessionSecret });
   }
   if (path === "/api/proxies" && method === "GET") {
-    return json({ proxies: state.proxies || [] });
+    const list = (state.proxies || []).map((p) => {
+      const assigned = state.users.filter((u) => Array.isArray(u.proxyIds) && u.proxyIds.includes(p.id));
+      const { host, port } = p.host ? { host: p.host, port: p.port } : parseHostPort(String(p.address || "").replace(/^(?:socks5|https?):\/\//i, "").replace(/^[^@]+@/, ""), 443);
+      return {
+        ...p,
+        host: p.host || host,
+        port: Number(p.port || port) || 443,
+        protocol: p.protocol || p.type || "proxyip",
+        assignedUserIds: assigned.map((u) => u.id),
+        assignedUsersCount: assigned.length
+      };
+    });
+    return json({ proxies: list });
+  }
+  if (path === "/api/proxies/test" && method === "POST") {
+    const body = await readBody(request);
+    // Single unsaved candidate test (SpiderPanel workflow: test BEFORE save!)
+    if (body.host && body.port && !body.id && !body.proxy_id) {
+      const res = await testExternalProxy({
+        host: body.host,
+        port: body.port,
+        username: body.username || "",
+        password: body.password || "",
+        protocol: body.protocol || "auto"
+      });
+      if (body.country) {
+        const manual = parseCountryInput(body.country);
+        if (manual) {
+          res.country_code = manual.code || res.country_code;
+          res.country_name = manual.name || res.country_name;
+          res.country_flag = manual.flag || res.country_flag;
+        }
+      }
+      return json({ ok: true, ...res });
+    }
+    // Saved proxy(ies) re-test
+    const ids = Array.isArray(body.ids)
+      ? body.ids
+      : (body.id || body.proxy_id)
+        ? [body.id || body.proxy_id]
+        : (state.proxies || []).map((p) => p.id);
+    const results = [];
+    for (const px of (state.proxies || [])) {
+      if (!ids.includes(px.id)) continue;
+      const parsed = px.host ? { host: px.host, port: px.port } : parseHostPort(String(px.address || "").replace(/^(?:socks5|https?):\/\//i, "").replace(/^[^@]+@/, ""), 443);
+      const res = await testExternalProxy({
+        host: parsed.host,
+        port: parsed.port,
+        username: px.username || "",
+        password: px.password || "",
+        protocol: px.type || px.protocol || "auto"
+      });
+      px.latency = res.working ? res.ping_ms : 0;
+      px.ping_ms = res.working ? res.ping_ms : 0;
+      px.working = !!res.working;
+      px.status = res.working ? "online" : "offline";
+      px.egressIp = res.egress_ip || px.egressIp || "";
+      px.lastTestAt = nowSec();
+      px.error = res.error || "";
+      if (res.working && res.protocol) {
+        px.type = res.protocol;
+        px.protocol = res.protocol;
+      }
+      if (res.country_code && (!px.country || px.country === "AUTO")) {
+        px.country = res.country_code;
+        px.flag = res.country_flag || px.flag;
+        if (!px.name || px.name === px.address) px.name = res.country_name || res.country_code;
+      }
+      results.push({ id: px.id, ok: !!res.working, working: !!res.working, latency: px.latency, protocol: px.type, egress_ip: px.egressIp, status: px.status, error: px.error });
+    }
+    await store.save(state, ctx);
+    return json({ ok: true, results, proxies: state.proxies });
+  }
+  if (path === "/api/proxies/bulk-test" && method === "POST") {
+    const body = await readBody(request);
+    const rawLines = Array.isArray(body.lines) ? body.lines : String(body.text || "").split(/[\r\n]+/);
+    const candidates = [];
+    const seen = new Set();
+    for (const raw of rawLines) {
+      let s = String(raw || "").trim();
+      if (!s || s.startsWith("#")) continue;
+      let proto = "auto";
+      if (/^socks5:\/\//i.test(s)) { proto = "socks5"; s = s.replace(/^socks5:\/\//i, ""); }
+      else if (/^https?:\/\//i.test(s)) { proto = "http"; s = s.replace(/^https?:\/\//i, ""); }
+      let username = "";
+      let password = "";
+      const atIdx = s.lastIndexOf("@");
+      if (atIdx !== -1) {
+        const auth = s.slice(0, atIdx);
+        s = s.slice(atIdx + 1);
+        const c = auth.indexOf(":");
+        if (c !== -1) { username = auth.slice(0, c); password = auth.slice(c + 1); }
+        else username = auth;
+      }
+      const m = s.match(/^([a-zA-Z0-9.-]+):(\d{1,5})/);
+      if (!m) continue;
+      const host = m[1];
+      const port = Number(m[2]);
+      const key = `${host}:${port}`;
+      if (port < 1 || port > 65535 || seen.has(key)) continue;
+      seen.add(key);
+      candidates.push({ host, port, username, password, protocol: proto });
+      if (candidates.length >= 20) break;
+    }
+    const results = await Promise.all(candidates.map(async (c) => {
+      const r = await testExternalProxy(c);
+      return { ...c, ...r };
+    }));
+    const working = results.filter((r) => r.working).sort((a, b) => a.ping_ms - b.ping_ms);
+    return json({ ok: true, total: candidates.length, workingCount: working.length, results, working });
+  }
+  if (path === "/api/proxies/bulk-save" && method === "POST") {
+    const body = await readBody(request);
+    const items = Array.isArray(body.proxies) ? body.proxies.slice(0, 30) : [];
+    state.proxies = state.proxies || [];
+    let added = 0;
+    for (const it of items) {
+      const host = String(it.host || "").trim();
+      const port = Number(it.port) || 0;
+      if (!host || !port) continue;
+      const addr = it.username ? `${encodeURIComponent(it.username)}:${encodeURIComponent(it.password || "")}@${host}:${port}` : `${host}:${port}`;
+      if (state.proxies.some((p) => p.host === host && Number(p.port) === port)) continue;
+      state.proxies.unshift({
+        id: "px-" + randomToken(8).toLowerCase(),
+        name: String(it.country_name || it.name || `${host}:${port}`),
+        flag: String(it.country_flag || it.flag || "🌐"),
+        country: String(it.country_code || it.country || "AUTO").toUpperCase().slice(0, 8),
+        host,
+        port,
+        username: String(it.username || ""),
+        password: String(it.password || ""),
+        address: addr,
+        type: String(it.protocol || it.type || "socks5").toLowerCase(),
+        protocol: String(it.protocol || it.type || "socks5").toLowerCase(),
+        latency: Number(it.ping_ms || it.latency) || 0,
+        ping_ms: Number(it.ping_ms || it.latency) || 0,
+        egressIp: String(it.egress_ip || ""),
+        working: true,
+        status: "online",
+        lastTestAt: nowSec(),
+        error: "",
+        enabled: true,
+        createdAt: nowSec()
+      });
+      added++;
+    }
+    if (added) {
+      audit(state, actor, "proxy.bulk_added", `${added} external proxies imported`);
+      await store.save(state, ctx);
+    }
+    return json({ ok: true, added, proxies: state.proxies });
   }
   if (path === "/api/proxies" && method === "POST") {
     const body = await readBody(request);
-    const addr = String(body.address || "").trim();
-    if (!addr) return json({ error: "Proxy address (IP:Port or domain:port) is required" }, 400);
+    let host = String(body.host || "").trim();
+    let port = Number(body.port) || 0;
+    let username = String(body.username || "").trim();
+    let password = String(body.password || "").trim();
+    if ((!host || !port) && body.address) {
+      const parsed = parseHostPort(String(body.address).replace(/^(?:socks5|https?):\/\//i, "").replace(/^[^@]+@/, ""), 443);
+      host = parsed.host;
+      port = parsed.port;
+    }
+    if (!host || port < 1 || port > 65535) return json({ error: "Valid Host and Port are required" }, 400);
+    const manualCountry = body.country ? parseCountryInput(body.country) : null;
+    const cCode = (manualCountry && manualCountry.code) || String(body.country_code || "AUTO").toUpperCase().slice(0, 8);
+    const cFlag = (manualCountry && manualCountry.flag) || String(body.country_flag || body.flag || countryCodeToFlag(cCode));
+    const cName = String(body.name || (manualCountry && manualCountry.name) || body.country_name || host).trim();
+    const proto = String(body.protocol || body.type || "socks5").toLowerCase();
+    const addr = username ? `${encodeURIComponent(username)}:${encodeURIComponent(password)}@${host}:${port}` : `${host}:${port}`;
     const item = {
       id: "px-" + randomToken(8).toLowerCase(),
-      name: String(body.name || addr).trim(),
-      flag: String(body.flag || "🌐").trim(),
-      country: String(body.country || "AUTO").toUpperCase().slice(0, 6),
+      name: cName,
+      flag: cFlag || "🌐",
+      country: cCode,
+      host,
+      port,
+      username,
+      password,
       address: addr,
-      type: body.type === "socks5" ? "socks5" : "proxyip",
-      latency: Number(body.latency) || 0,
-      status: "untested",
+      type: proto,
+      protocol: proto,
+      latency: Number(body.ping_ms || body.latency) || 0,
+      ping_ms: Number(body.ping_ms || body.latency) || 0,
+      egressIp: String(body.egress_ip || body.egressIp || ""),
+      working: body.working !== false,
+      status: body.working !== false ? "online" : "untested",
+      lastTestAt: body.working !== false ? nowSec() : 0,
+      error: "",
       enabled: body.enabled !== false,
       createdAt: nowSec()
     };
     state.proxies = state.proxies || [];
     state.proxies.unshift(item);
-    audit(state, actor, "proxy.created", `${item.flag} ${item.name} (${item.address})`);
+    audit(state, actor, "proxy.created", `${item.flag} ${item.name} (${item.protocol}://${host}:${port})`);
     await store.save(state, ctx);
     return json({ proxy: item, proxies: state.proxies }, 201);
   }
-  if (path === "/api/proxies/test" && method === "POST") {
-    const body = await readBody(request);
-    const ids = Array.isArray(body.ids) ? body.ids : body.id ? [body.id] : (state.proxies || []).map((p) => p.id);
-    const results = [];
-    for (const px of (state.proxies || [])) {
-      if (!ids.includes(px.id)) continue;
-      const t0 = Date.now();
-      let ok = false;
-      let errMsg = "";
-      try {
-        const cleanAddr = px.address.replace(/^socks5:\/\//i, "").replace(/^[^@]+@/, "");
-        const { host, port } = parseHostPort(cleanAddr, 443);
-        const sock = connect({ hostname: host, port });
-        await Promise.race([
-          sock.opened,
-          new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 3500))
-        ]);
-        try { sock.close(); } catch {}
-        ok = true;
-      } catch (e) {
-        errMsg = e && e.message ? e.message : "failed";
-      }
-      px.latency = ok ? Math.max(1, Date.now() - t0) : 0;
-      px.status = ok ? "online" : "offline";
-      results.push({ id: px.id, ok, latency: px.latency, status: px.status, error: errMsg });
-    }
-    await store.save(state, ctx);
-    return json({ ok: true, results, proxies: state.proxies });
-  }
-  if (seg[1] === "proxies" && seg[2] && seg[2] !== "test") {
+  if (seg[1] === "proxies" && seg[2] && !["test", "bulk-test", "bulk-save"].includes(seg[2])) {
     state.proxies = state.proxies || [];
     const idx = state.proxies.findIndex((p) => p.id === seg[2]);
     if (idx === -1) return json({ error: "Proxy not found" }, 404);
+    if (seg[3] === "users") {
+      if (method === "GET") {
+        const users = state.users.map((u) => ({
+          id: u.id,
+          username: u.username,
+          status: userStatus(u),
+          assigned: Array.isArray(u.proxyIds) && u.proxyIds.includes(seg[2])
+        }));
+        return json({ proxy: state.proxies[idx], users });
+      }
+      if (method === "POST") {
+        const body = await readBody(request);
+        const targetIds = new Set(Array.isArray(body.userIds) ? body.userIds : []);
+        for (const u of state.users) {
+          const cur = new Set(Array.isArray(u.proxyIds) ? u.proxyIds : []);
+          if (targetIds.has(u.id)) cur.add(seg[2]);
+          else cur.delete(seg[2]);
+          u.proxyIds = [...cur];
+        }
+        audit(state, actor, "proxy.users_updated", `${state.proxies[idx].name} (${targetIds.size} users)`);
+        await store.save(state, ctx);
+        return json({ ok: true, assignedCount: targetIds.size });
+      }
+    }
     if (method === "PATCH") {
       const body = await readBody(request);
       state.proxies[idx] = { ...state.proxies[idx], ...body, id: seg[2] };
@@ -1676,6 +2346,68 @@ async function handleApi({ request, env, ctx, url, state, store, session, origin
       audit(state, actor, "proxy.deleted", removed ? removed.name : seg[2]);
       await store.save(state, ctx);
       return json({ ok: true });
+    }
+  }
+  if (path === "/api/channel-bot" && method === "GET") {
+    return json({ channelBot: state.settings.channelBot || {}, proxies: state.proxies || [] });
+  }
+  if (path === "/api/channel-bot/config" && method === "POST") {
+    const body = await readBody(request);
+    const prev = state.settings.channelBot || {};
+    const interval = clamp(Number(body.intervalMinutes ?? prev.intervalMinutes ?? 60), 5, 10080);
+    const enabled = body.enabled !== undefined ? !!body.enabled : !!prev.enabled;
+    state.settings.channelBot = {
+      ...prev,
+      enabled,
+      token: body.token !== undefined ? String(body.token).trim() : (prev.token || ""),
+      channel: body.channel !== undefined ? String(body.channel).trim() : (prev.channel || ""),
+      intervalMinutes: interval,
+      usernamePrefix: body.usernamePrefix !== undefined ? String(body.usernamePrefix).trim() || "pg-ch" : (prev.usernamePrefix || "pg-ch"),
+      trafficLimitGb: Math.max(0, Number(body.trafficLimitGb ?? prev.trafficLimitGb ?? 10)),
+      expireDays: Math.max(0, Number(body.expireDays ?? prev.expireDays ?? 1)),
+      proxyIds: Array.isArray(body.proxyIds) ? body.proxyIds : (prev.proxyIds || []),
+      replacePrevious: body.replacePrevious !== undefined ? !!body.replacePrevious : prev.replacePrevious !== false,
+      includeQr: body.includeQr !== undefined ? !!body.includeQr : prev.includeQr !== false,
+      captionTemplate: body.captionTemplate !== undefined ? String(body.captionTemplate) : prev.captionTemplate,
+      btnSubText: body.btnSubText !== undefined ? String(body.btnSubText) : prev.btnSubText,
+      btnChannelText: body.btnChannelText !== undefined ? String(body.btnChannelText) : prev.btnChannelText,
+      nextRunAt: enabled ? (prev.nextRunAt && prev.nextRunAt > nowSec() ? prev.nextRunAt : nowSec() + interval * 60) : 0
+    };
+    state.settings.lastOrigin = origin;
+    audit(state, actor, "channel_bot.configured", `${state.settings.channelBot.channel || "unset"} (${enabled ? interval + "m" : "off"})`);
+    await store.save(state, ctx);
+    return json({ ok: true, channelBot: state.settings.channelBot });
+  }
+  if (path === "/api/channel-bot/test" && method === "POST") {
+    const body = await readBody(request);
+    const ch = state.settings.channelBot || {};
+    const token = String(body.token ?? ch.token ?? "").trim();
+    const channelInput = String(body.channel ?? ch.channel ?? "").trim();
+    if (!token) return json({ error: "Channel Bot Token is required" }, 400);
+    try {
+      const me = await tgApiCall(token, "getMe", {});
+      let chatInfo = null;
+      if (channelInput) {
+        const { chatId } = normalizeTelegramChannel(channelInput);
+        chatInfo = await tgApiCall(token, "getChat", { chat_id: chatId });
+      }
+      return json({
+        ok: true,
+        botUsername: me && me.username ? `@${me.username}` : "",
+        botName: me && me.first_name ? me.first_name : "",
+        channelTitle: chatInfo ? (chatInfo.title || chatInfo.username || channelInput) : ""
+      });
+    } catch (e) {
+      return json({ error: e && e.message ? e.message : "Channel Bot test failed" }, 400);
+    }
+  }
+  if (path === "/api/channel-bot/run" && method === "POST") {
+    try {
+      state.settings.lastOrigin = origin;
+      const result = await runChannelBotOnce(state, store, ctx, origin);
+      return json(result);
+    } catch (e) {
+      return json({ error: e && e.message ? e.message : "Failed to publish to channel" }, 400);
     }
   }
   if (path === "/api/scanner" && method === "GET") {
@@ -1848,6 +2580,67 @@ async function handleApi({ request, env, ctx, url, state, store, session, origin
     audit(state, actor, "system.restored", `${state.users.length} users restored`);
     await store.save(state, ctx);
     return json({ ok: true, users: state.users.length, proxies: (state.proxies || []).length });
+  }
+  if (path === "/api/telegram/test" && method === "POST") {
+    const body = await readBody(request);
+    const token = String(body.telegramBot ?? state.settings.telegramBot ?? "").trim();
+    const chatId = String(body.telegramChatId ?? state.settings.telegramChatId ?? "").trim();
+    if (!token || !chatId) return json({ error: "Bot Token and Chat ID are required" }, 400);
+    try {
+      const r = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/sendMessage`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text: `✅ <b>${state.settings.panelName || "PasarGuard Edge v5"}</b>\nTelegram alerts connected successfully!\nHost: <code>${url.hostname}</code>`,
+          parse_mode: "HTML"
+        })
+      });
+      const resData = await r.json().catch(() => ({}));
+      if (!r.ok || !resData.ok) return json({ error: resData.description || "Telegram API rejected request" }, 400);
+      return json({ ok: true });
+    } catch (e) {
+      return json({ error: e && e.message ? e.message : "Telegram request failed" }, 500);
+    }
+  }
+  if (path === "/api/tools/edge-info" && method === "GET") {
+    const cf = request.cf || {};
+    return json({
+      ip: request.headers.get("cf-connecting-ip") || "127.0.0.1",
+      country: cf.country || "N/A",
+      city: cf.city || "N/A",
+      colo: cf.colo || "EDGE",
+      asn: cf.asn || 0,
+      asOrg: cf.asOrganization || "Cloudflare Network",
+      tls: cf.tlsVersion || "TLSv1.3",
+      http: cf.httpProtocol || "HTTP/2",
+      kvBound: !!(env && env.KV),
+      hostname: url.hostname,
+      version: "5.0.0-ultra",
+      usersTotal: state.users.length,
+      cleanIpsCount: ((state.settings.scanner && state.settings.scanner.cleanIps) || []).length,
+      proxiesCount: (state.proxies || []).length
+    });
+  }
+  if (path === "/api/tools/cleanup" && method === "POST") {
+    const body = await readBody(request);
+    const mode = body.mode || "expired";
+    const before = state.users.length;
+    state.users = state.users.filter((u) => {
+      const st = userStatus(u);
+      if (mode === "expired") return st !== "expired";
+      if (mode === "limited") return st !== "limited";
+      if (mode === "disabled") return st !== "disabled";
+      if (mode === "inactive") return st !== "expired" && st !== "limited" && st !== "disabled";
+      return true;
+    });
+    const removed = before - state.users.length;
+    audit(state, actor, "users.cleanup", `${mode}: ${removed} removed`);
+    await store.save(state, ctx);
+    return json({ ok: true, removed, remaining: state.users.length });
+  }
+  if (path === "/api/warp/export" && method === "GET") {
+    return json(buildWarpExports(state.settings, null));
   }
   if (path === "/api/hosts/sync-domain" && method === "POST") {
     const liveHost = url.hostname;
@@ -2038,6 +2831,244 @@ async function dialSocks5(spec, targetHost, targetPort, initialData) {
     throw err;
   }
 }
+function countryCodeToFlag(cc) {
+  const code = String(cc || "").trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(code)) return "🌐";
+  return String.fromCodePoint(127397 + code.charCodeAt(0), 127397 + code.charCodeAt(1));
+}
+function parseCountryInput(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return null;
+  const map = {
+    de: ["DE", "Germany"], germany: ["DE", "Germany"], "آلمان": ["DE", "Germany"],
+    nl: ["NL", "Netherlands"], netherlands: ["NL", "Netherlands"], holland: ["NL", "Netherlands"], "هلند": ["NL", "Netherlands"],
+    us: ["US", "United States"], usa: ["US", "United States"], "آمریکا": ["US", "United States"],
+    gb: ["GB", "United Kingdom"], uk: ["GB", "United Kingdom"], "انگلیس": ["GB", "United Kingdom"],
+    fi: ["FI", "Finland"], finland: ["FI", "Finland"], "فنلاند": ["FI", "Finland"],
+    fr: ["FR", "France"], france: ["FR", "France"], "فرانسه": ["FR", "France"],
+    sg: ["SG", "Singapore"], singapore: ["SG", "Singapore"], "سنگاپور": ["SG", "Singapore"],
+    tr: ["TR", "Turkey"], turkey: ["TR", "Turkey"], "ترکیه": ["TR", "Turkey"],
+    ae: ["AE", "UAE"], uae: ["AE", "UAE"], "امارات": ["AE", "UAE"],
+    jp: ["JP", "Japan"], japan: ["JP", "Japan"], "ژاپن": ["JP", "Japan"],
+    ca: ["CA", "Canada"], canada: ["CA", "Canada"], "کانادا": ["CA", "Canada"],
+    se: ["SE", "Sweden"], sweden: ["SE", "Sweden"], "سوئد": ["SE", "Sweden"],
+    ch: ["CH", "Switzerland"], switzerland: ["CH", "Switzerland"], "سوئیس": ["CH", "Switzerland"],
+    pl: ["PL", "Poland"], poland: ["PL", "Poland"],
+    ru: ["RU", "Russia"], russia: ["RU", "Russia"]
+  };
+  const low = s.toLowerCase();
+  if (map[low]) return { code: map[low][0], name: map[low][1], flag: countryCodeToFlag(map[low][0]) };
+  if (/^[A-Za-z]{2}$/.test(s)) {
+    const code = s.toUpperCase();
+    return { code, name: code, flag: countryCodeToFlag(code) };
+  }
+  const cps = [...s];
+  if (cps.length >= 2) {
+    const c0 = cps[0].codePointAt(0);
+    const c1 = cps[1].codePointAt(0);
+    if (c0 >= 127462 && c0 <= 127487 && c1 >= 127462 && c1 <= 127487) {
+      const code = String.fromCharCode(c0 - 127397, c1 - 127397);
+      const rest = cps.slice(2).join("").trim();
+      return { code, name: rest || (map[code.toLowerCase()] ? map[code.toLowerCase()][1] : code), flag: cps[0] + cps[1] };
+    }
+  }
+  return { code: "AUTO", name: s.slice(0, 40), flag: "🌐" };
+}
+function parseHttpProxySpec(spec) {
+  let s = String(spec || "").trim().replace(/^https?:\/\//i, "");
+  let user = "";
+  let pass = "";
+  const atIdx = s.lastIndexOf("@");
+  if (atIdx !== -1) {
+    const auth = s.slice(0, atIdx);
+    s = s.slice(atIdx + 1);
+    const cIdx = auth.indexOf(":");
+    if (cIdx !== -1) {
+      user = decodeURIComponent(auth.slice(0, cIdx));
+      pass = decodeURIComponent(auth.slice(cIdx + 1));
+    } else {
+      user = decodeURIComponent(auth);
+    }
+  }
+  const { host, port } = parseHostPort(s, 8080);
+  return { host, port, user, pass };
+}
+async function dialHttpConnect(spec, targetHost, targetPort, initialData) {
+  const { host, port, user, pass } = parseHttpProxySpec(spec);
+  const s = connect({ hostname: host, port });
+  if (s.opened) await s.opened;
+  const writer = s.writable.getWriter();
+  const reader = s.readable.getReader();
+  try {
+    const cleanTarget = targetHost.includes(":") && !targetHost.startsWith("[") ? `[${targetHost}]` : targetHost;
+    const headers = [
+      `CONNECT ${cleanTarget}:${targetPort} HTTP/1.1`,
+      `Host: ${cleanTarget}:${targetPort}`,
+      "Proxy-Connection: Keep-Alive"
+    ];
+    if (user || pass) {
+      headers.push(`Proxy-Authorization: Basic ${b64(`${user}:${pass}`)}`);
+    }
+    headers.push("", "");
+    await writer.write(textEncoder.encode(headers.join("\r\n")));
+    let acc = new Uint8Array(0);
+    let hdrEnd = -1;
+    for (let rounds = 0; rounds < 8; rounds++) {
+      const r = await Promise.race([
+        reader.read(),
+        new Promise((_, rej) => setTimeout(() => rej(new Error("HTTP CONNECT timeout")), 3500))
+      ]);
+      if (!r || r.done || !r.value) break;
+      const merged = new Uint8Array(acc.length + r.value.length);
+      merged.set(acc, 0);
+      merged.set(r.value, acc.length);
+      acc = merged;
+      const str = textDecoder.decode(acc);
+      hdrEnd = str.indexOf("\r\n\r\n");
+      if (hdrEnd !== -1) break;
+      if (acc.length > 8192) break;
+    }
+    const headerText = textDecoder.decode(acc);
+    if (hdrEnd === -1 || !/^HTTP\/1\.[01]\s+200\b/i.test(headerText)) {
+      throw new Error("HTTP CONNECT rejected: " + headerText.split("\r\n")[0].slice(0, 60));
+    }
+    reader.releaseLock();
+    if (initialData && initialData.byteLength) await writer.write(initialData);
+    return { socket: s, writer };
+  } catch (err) {
+    try { reader.releaseLock(); } catch {}
+    try { writer.releaseLock(); } catch {}
+    try { s.close(); } catch {}
+    throw err;
+  }
+}
+function formatProxyEntryAddress(entry) {
+  if (entry.host && entry.port) {
+    const auth = entry.username ? `${encodeURIComponent(entry.username)}:${encodeURIComponent(entry.password || "")}@` : "";
+    return `${auth}${entry.host}:${entry.port}`;
+  }
+  return String(entry.address || "");
+}
+async function lookupGeoIp(ip) {
+  const clean = String(ip || "").trim();
+  if (!/^(?:\d{1,3}\.){3}\d{1,3}$/.test(clean)) return null;
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 2400);
+    const res = await fetch(`https://ipwho.is/${encodeURIComponent(clean)}`, { signal: ctrl.signal });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const d = await res.json().catch(() => null);
+    if (d && d.success && d.country_code) {
+      return {
+        country_code: String(d.country_code).toUpperCase(),
+        country_name: String(d.country || d.country_code),
+        country_flag: countryCodeToFlag(d.country_code)
+      };
+    }
+  } catch {}
+  return null;
+}
+async function probeTunnelEgress(dialFn, spec) {
+  const t0 = Date.now();
+  const req = textEncoder.encode("GET / HTTP/1.1\r\nHost: api.ipify.org\r\nUser-Agent: PasarGuard/6\r\nConnection: close\r\n\r\n");
+  const { socket, writer } = await Promise.race([
+    dialFn(spec, "api.ipify.org", 80, req),
+    new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 4000))
+  ]);
+  const reader = socket.readable.getReader();
+  let buf = "";
+  try {
+    for (let i = 0; i < 6; i++) {
+      const r = await Promise.race([
+        reader.read(),
+        new Promise((_, rej) => setTimeout(() => rej(new Error("read timeout")), 2600))
+      ]);
+      if (!r || r.done || !r.value) break;
+      buf += textDecoder.decode(r.value);
+      if (buf.includes("\r\n\r\n") && buf.length > buf.indexOf("\r\n\r\n") + 10) break;
+    }
+  } finally {
+    try { reader.releaseLock(); } catch {}
+    try { writer.releaseLock(); } catch {}
+    try { socket.close(); } catch {}
+  }
+  const ping = Math.max(1, Date.now() - t0);
+  const parts = buf.split("\r\n\r\n");
+  const body = (parts[1] || "").trim();
+  const ipMatch = body.match(/\b((?:\d{1,3}\.){3}\d{1,3})\b/);
+  if (!ipMatch && !/^HTTP\/1\.[01]\s+200\b/i.test(parts[0] || "")) {
+    throw new Error("invalid proxy response");
+  }
+  return { ping_ms: ping, egress_ip: ipMatch ? ipMatch[1] : "" };
+}
+async function testExternalProxy({ host, port, username = "", password = "", protocol = "auto" }) {
+  const cleanHost = String(host || "").trim();
+  const numPort = Number(port) || 0;
+  if (!cleanHost || numPort < 1 || numPort > 65535) {
+    return { working: false, protocol: "", ping_ms: 0, egress_ip: "", error: "Invalid host or port" };
+  }
+  const auth = username ? `${encodeURIComponent(username)}:${encodeURIComponent(password || "")}@` : "";
+  const spec = `${auth}${cleanHost}:${numPort}`;
+  const mode = String(protocol || "auto").toLowerCase();
+  const errors = [];
+
+  const trySocks5 = async () => {
+    const r = await probeTunnelEgress(dialSocks5, spec);
+    return { working: true, protocol: "socks5", ...r, error: "" };
+  };
+  const tryHttp = async () => {
+    const r = await probeTunnelEgress(dialHttpConnect, spec);
+    return { working: true, protocol: "http", ...r, error: "" };
+  };
+  const tryProxyIp = async () => {
+    const t0 = Date.now();
+    const sock = connect({ hostname: cleanHost, port: numPort });
+    await Promise.race([
+      sock.opened,
+      new Promise((_, rej) => setTimeout(() => rej(new Error("TCP timeout")), 3500))
+    ]);
+    try { sock.close(); } catch {}
+    return {
+      working: true,
+      protocol: "proxyip",
+      ping_ms: Math.max(1, Date.now() - t0),
+      egress_ip: /^(?:\d{1,3}\.){3}\d{1,3}$/.test(cleanHost) ? cleanHost : "",
+      error: ""
+    };
+  };
+
+  let res = null;
+  if (mode === "socks5") {
+    try { res = await trySocks5(); } catch (e) { errors.push("SOCKS5: " + (e.message || "failed")); }
+  } else if (mode === "http" || mode === "https") {
+    try { res = await tryHttp(); } catch (e) { errors.push("HTTP: " + (e.message || "failed")); }
+  } else if (mode === "proxyip") {
+    try { res = await tryProxyIp(); } catch (e) { errors.push("ProxyIP: " + (e.message || "failed")); }
+  } else {
+    const isCfPort = [443, 8443, 2053, 2083, 2087, 2096].includes(numPort) && !username;
+    const order = isCfPort ? [["socks5", trySocks5], ["http", tryHttp], ["proxyip", tryProxyIp]] : [["socks5", trySocks5], ["http", tryHttp]];
+    for (const [label, fn] of order) {
+      try {
+        res = await fn();
+        break;
+      } catch (e) {
+        errors.push(`${label.toUpperCase()}: ${e && e.message ? e.message : "failed"}`);
+      }
+    }
+  }
+  if (!res) {
+    return { working: false, protocol: "", ping_ms: 0, egress_ip: "", error: errors.join(" | ").slice(0, 180) || "Connection failed" };
+  }
+  const geoTarget = res.egress_ip || (/^(?:\d{1,3}\.){3}\d{1,3}$/.test(cleanHost) ? cleanHost : "");
+  const geo = geoTarget ? await lookupGeoIp(geoTarget) : null;
+  return {
+    ...res,
+    country_code: geo ? geo.country_code : "",
+    country_name: geo ? geo.country_name : "",
+    country_flag: geo ? geo.country_flag : ""
+  };
+}
 function activateOnHoldUser(user) {
   if (user && user.onHoldExpireDuration && !user.expire) {
     user.expire = nowSec() + user.onHoldExpireDuration;
@@ -2083,10 +3114,15 @@ async function dialSocket(hostname, port, initialData) {
   return { socket: s, writer: w };
 }
 async function dialProxyEntry(entry, remoteHost, remotePort, initialData) {
-  if (entry.type === "socks5" || String(entry.address).startsWith("socks5://")) {
-    return dialSocks5(entry.address, remoteHost, remotePort, initialData);
+  const addrSpec = formatProxyEntryAddress(entry);
+  const pType = String(entry.type || entry.protocol || "proxyip").toLowerCase();
+  if (pType === "socks5" || addrSpec.startsWith("socks5://")) {
+    return dialSocks5(addrSpec, remoteHost, remotePort, initialData);
   }
-  const { host, port } = parseHostPort(entry.address, remotePort || 443);
+  if (pType === "http" || pType === "https" || addrSpec.startsWith("http://") || addrSpec.startsWith("https://")) {
+    return dialHttpConnect(addrSpec, remoteHost, remotePort, initialData);
+  }
+  const { host, port } = parseHostPort(addrSpec, remotePort || 443);
   return dialSocket(host, port, initialData);
 }
 async function openUpstreamSocket(remoteHost, remotePort, initialData, proxyList, forceProxyFirst) {
@@ -2213,7 +3249,7 @@ async function handleVless(server, data, request, env, state, store, ctx, sessio
     if (!user || !isUserActive(user)) return closeSocket(server, 1008, "user inactive");
     activateOnHoldUser(user);
     const proxyList = resolveRouteProxies(request, state, user);
-    const forceProxyFirst = proxyList.length > 0 && (proxyList[0].type === "socks5" || new URL(request.url).searchParams.has("px"));
+    const forceProxyFirst = proxyList.length > 0 && (["socks5", "http", "https"].includes(proxyList[0].type) || new URL(request.url).searchParams.has("px"));
     await relay({
       remoteHost: host,
       remotePort: port,
@@ -2255,7 +3291,7 @@ async function handleTrojan(server, data, request, env, state, store, ctx, sessi
     if (!matched || !isUserActive(matched)) return closeSocket(server, 1008, "user inactive");
     activateOnHoldUser(matched);
     const proxyList = resolveRouteProxies(request, state, matched);
-    const forceProxyFirst = proxyList.length > 0 && (proxyList[0].type === "socks5" || new URL(request.url).searchParams.has("px"));
+    const forceProxyFirst = proxyList.length > 0 && (["socks5", "http", "https"].includes(proxyList[0].type) || new URL(request.url).searchParams.has("px"));
     await relay({
       remoteHost: host,
       remotePort: port,
@@ -3823,6 +4859,12 @@ var app_client_default = [
   "    wifiOff: '<path d=\"M1 1l22 22M16.72 11.06A10.94 10.94 0 0 1 19 12.55M5 12.55a10.94 10.94 0 0 1 5.17-2.39M10.71 5.05A16 16 0 0 1 22.58 9M1.42 9a15.91 15.91 0 0 1 4.7-2.88M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01\"/>',",
   "    radar: '<circle cx=\"12\" cy=\"12\" r=\"9\"/><circle cx=\"12\" cy=\"12\" r=\"5\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/><path d=\"M12 3v4M12 12l6.3-6.3\"/>',",
   "    compass: '<circle cx=\"12\" cy=\"12\" r=\"10\"/><polygon points=\"16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76\"/>',",
+  "    shieldCheck: '<path d=\"M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z\"/><path d=\"m9 12 2 2 4-4\"/>',",
+  "    flame: '<path d=\"M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z\"/>',",
+  "    terminal: '<polyline points=\"4 17 10 11 4 5\"/><line x1=\"12\" y1=\"19\" x2=\"20\" y2=\"19\"/>',",
+  "    sparkles: '<path d=\"m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z\"/>',",
+  "    megaphone: '<path d=\"m3 11 18-5v12L3 14v-3z\"/><path d=\"M11.6 16.8a3 3 0 1 1-5.8-1.6\"/>',",
+  "    bookmark: '<path d=\"m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z\"/>',",
   "    rocket: '<path d=\"M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z\"/><path d=\"m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z\"/><path d=\"M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0\"/><path d=\"M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5\"/>',",
   "  };",
   "",
@@ -4043,7 +5085,12 @@ var app_client_default = [
   "    { key: \"statistics\", labelEn: \"Statistics\", labelFa: \"\u0622\u0645\u0627\u0631\", icon: \"stats\" },",
   "    { key: \"hosts\", labelEn: \"Hosts\", labelFa: \"\u0647\u0627\u0633\u062a\u200c\u0647\u0627\", icon: \"hosts\" },",
   "    { key: \"scanner\", labelEn: \"IP Scanner\", labelFa: \"\u0627\u0633\u06a9\u0646\u0631 \u0622\u06cc\u200c\u067e\u06cc\", icon: \"radar\" },",
-  "    { key: \"proxies\", labelEn: \"Proxy Hub\", labelFa: \"\u067e\u0631\u0648\u06a9\u0633\u06cc \u0648 \u0644\u0648\u06a9\u06cc\u0634\u0646\", icon: \"compass\" },",
+  "    { key: \"proxies\", labelEn: \"External Proxy\", labelFa: \"\u067e\u0631\u0648\u06a9\u0633\u06cc \u062e\u0627\u0631\u062c\u06cc\", icon: \"compass\" },",
+  "    { key: \"suggest\", labelEn: \"Suggest Hub\", labelFa: \"\u0645\u0646\u0627\u0628\u0639 \u0648 \u067e\u06cc\u0634\u0646\u0647\u0627\u062f\u0647\u0627\", icon: \"bookmark\" },",
+  "    { key: \"channelbot\", labelEn: \"Channel Bot\", labelFa: \"\u0631\u0628\u0627\u062a \u06a9\u0627\u0646\u0627\u0644\", icon: \"megaphone\" },",
+  "    { key: \"routing\", labelEn: \"Routing & Shield\", labelFa: \"\u0645\u0633\u06cc\u0631\u06cc\u0627\u0628\u06cc \u0648 \u0636\u062f\u062a\u0628\u0644\u06cc\u063a\", icon: \"shieldCheck\" },",
+  "    { key: \"warp\", labelEn: \"WARP Pro\", labelFa: \"\u0648\u0627\u0631\u067e \u067e\u0631\u0648\", icon: \"flame\" },",
+  "    { key: \"tools\", labelEn: \"Edge Toolkit\", labelFa: \"\u0627\u0628\u0632\u0627\u0631\u0647\u0627 \u0648 \u0639\u06cc\u0628\u200c\u06cc\u0627\u0628\u06cc\", icon: \"terminal\" },",
   "    { key: \"groups\", labelEn: \"Groups\", labelFa: \"\u06af\u0631\u0648\u0647\u200c\u0647\u0627\", icon: \"groups\" },",
   "    { key: \"admins\", labelEn: \"Admins\", labelFa: \"\u0645\u062f\u06cc\u0631\u0627\u0646\", icon: \"admins\" },",
   "    { key: \"nodes\", labelEn: \"Nodes\", labelFa: \"\u0646\u0648\u062f\u0647\u0627\", icon: \"nodes\" },",
@@ -4140,24 +5187,20 @@ var app_client_default = [
   "    const online = data.online;",
   "    setTimeout(() => drawArea(document.getElementById(\"dashChart\"), series), 0);",
   "    const hasCleanIps = state.settings && state.settings.scanner && Array.isArray(state.settings.scanner.cleanIps) && state.settings.scanner.cleanIps.length > 0;",
-  "    const emptyBanner = `<div class=\"card card-pad\" style=\"border-color:${hasCleanIps ? \"rgba(34,197,94,.35)\" : \"rgba(245,158,11,.45)\"};background:linear-gradient(135deg,${hasCleanIps ? \"rgba(34,197,94,.08),rgba(59,130,246,.07)\" : \"rgba(245,158,11,.10),rgba(59,130,246,.08)\"});display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap\">",
+  "    const isFreshStart = !state.settings.onboardingDone && !hasCleanIps && data.users.total === 0;",
+  "    const emptyBanner = isFreshStart ? `<div class=\"card card-pad\" style=\"border-color:rgba(245,158,11,.45);background:linear-gradient(135deg,rgba(245,158,11,.10),rgba(59,130,246,.08));display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap\">",
   "        <div class=\"row\" style=\"gap:14px\">",
   "          <span style=\"width:40px;height:40px;flex-shrink:0\">${LOGO}</span>",
   "          <div>",
-  "            <div style=\"font-weight:700;font-size:15px\">${hasCleanIps",
-  "              ? L(\"Edge Turbo Active \u2014 Clean IP & Multi-Location Ready\", \"\u0645\u0648\u062a\u0648\u0631 \u062a\u0648\u0631\u0628\u0648 \u0641\u0639\u0627\u0644 \u0627\u0633\u062a \u2014 \u0622\u06cc\u200c\u067e\u06cc \u062a\u0645\u06cc\u0632 \u0648 \u0644\u0648\u06a9\u06cc\u0634\u0646 \u0622\u0645\u0627\u062f\u0647 \u0627\u062a\u0635\u0627\u0644\")",
-  "              : L(\"Step 1 Required: Scan & Inject a Clean IP to Connect\", \"\u0642\u062f\u0645 \u0627\u0648\u0644: \u0628\u0631\u0627\u06cc \u0627\u062a\u0635\u0627\u0644 \u067e\u0631\u0633\u0631\u0639\u062a \u0627\u0628\u062a\u062f\u0627 \u0622\u06cc\u200c\u067e\u06cc \u062a\u0645\u06cc\u0632 \u0627\u0633\u06a9\u0646 \u0648 \u0627\u0636\u0627\u0641\u0647 \u06a9\u0646\u06cc\u062f\")}</div>",
-  "            <div class=\"tiny muted\" style=\"margin-top:3px\">${hasCleanIps",
-  "              ? L(`${state.settings.scanner.cleanIps.length} Clean IP(s) active in configs \u00b7 Top IP: ${state.settings.scanner.cleanIps[0].ip}`, `${state.settings.scanner.cleanIps.length} \u0622\u06cc\u200c\u067e\u06cc \u062a\u0645\u06cc\u0632 \u0631\u0648\u06cc \u06a9\u0627\u0646\u0641\u06cc\u06af\u200c\u0647\u0627 \u0641\u0639\u0627\u0644 \u0627\u0633\u062a \u00b7 \u0622\u06cc\u200c\u067e\u06cc \u0628\u0631\u062a\u0631: ${state.settings.scanner.cleanIps[0].ip}`)",
-  "              : L(\"Run the built-in IP Scanner or add a clean IP + Proxy location with one click.\", \"\u0628\u0627 \u06cc\u06a9 \u06a9\u0644\u06cc\u06a9 \u0627\u0633\u06a9\u0646\u0631 \u0631\u0627 \u0628\u0632\u0646\u06cc\u062f \u06cc\u0627 \u0622\u06cc\u200c\u067e\u06cc \u062a\u0645\u06cc\u0632 \u0648 \u067e\u0631\u0648\u06a9\u0633\u06cc \u0644\u0648\u06a9\u06cc\u0634\u0646 \u062f\u0644\u062e\u0648\u0627\u0647 \u0631\u0627 \u0628\u0647 \u06a9\u0627\u0646\u0641\u06cc\u06af \u0627\u0636\u0627\u0641\u0647 \u06a9\u0646\u06cc\u062f.\")}</div>",
+  "            <div style=\"font-weight:700;font-size:15px\">${L(\"Start Here: Scan a Clean IP to Activate High-Speed Configs\", \"\u0634\u0631\u0648\u0639 \u06a9\u0627\u0631: \u0627\u0628\u062a\u062f\u0627 \u0622\u06cc\u200c\u067e\u06cc \u062a\u0645\u06cc\u0632 \u0627\u0633\u06a9\u0646 \u06a9\u0646\u06cc\u062f \u062a\u0627 \u06a9\u0627\u0646\u0641\u06cc\u06af\u200c\u0647\u0627 \u0648\u0635\u0644 \u0634\u0648\u0646\u062f\")}</div>",
+  "            <div class=\"tiny muted\" style=\"margin-top:3px\">${L(\"Run the built-in Clean IP Scanner once and inject the fastest IPs into your configs.\", \"\u0641\u0642\u0637 \u06cc\u06a9 \u0628\u0627\u0631 \u0627\u0633\u06a9\u0646\u0631 \u0622\u06cc\u200c\u067e\u06cc \u0631\u0627 \u0627\u062c\u0631\u0627 \u06a9\u0646\u06cc\u062f \u0648 \u0628\u0647\u062a\u0631\u06cc\u0646 \u0622\u06cc\u200c\u067e\u06cc \u0631\u0627 \u0628\u0647 \u06a9\u0627\u0646\u0641\u06cc\u06af \u0627\u0636\u0627\u0641\u0647 \u06a9\u0646\u06cc\u062f.\")}</div>",
   "          </div>",
   "        </div>",
   "        <div class=\"row\" style=\"gap:8px;flex-wrap:wrap\">",
-  "          <button class=\"btn btn-primary\" data-act=\"open-wizard\">${icon(\"rocket\", 14)} ${L(\"Quick Setup Wizard\", \"\u0631\u0627\u0647\u200c\u0627\u0646\u062f\u0627\u0632\u06cc \u0633\u0631\u06cc\u0639\")}</button>",
-  "          <button class=\"btn\" data-act=\"quick-add-clean-ip\">${icon(\"radar\", 14)} ${L(\"Add Clean IP to Config\", \"\u0627\u0641\u0632\u0648\u062f\u0646 \u0622\u06cc\u200c\u067e\u06cc \u062a\u0645\u06cc\u0632 \u0628\u0647 \u06a9\u0627\u0646\u0641\u06cc\u06af\")}</button>",
-  "          <button class=\"btn\" data-act=\"nav\" data-page=\"proxies\">${icon(\"compass\", 14)} ${L(\"Proxy Hub\", \"\u067e\u0631\u0648\u06a9\u0633\u06cc \u0648 \u0644\u0648\u06a9\u06cc\u0634\u0646\")}</button>",
+  "          <button class=\"btn btn-primary\" data-act=\"open-wizard\">${icon(\"radar\", 14)} ${L(\"Open IP Scanner\", \"\u0628\u0627\u0632 \u06a9\u0631\u062f\u0646 \u0627\u0633\u06a9\u0646\u0631 \u0622\u06cc\u200c\u067e\u06cc\")}</button>",
+  "          <button class=\"btn\" data-act=\"quick-add-clean-ip\">${icon(\"plus\", 14)} ${L(\"Add Clean IP\", \"\u0627\u0641\u0632\u0648\u062f\u0646 \u062f\u0633\u062a\u06cc \u0622\u06cc\u200c\u067e\u06cc\")}</button>",
   "        </div>",
-  "      </div>`;",
+  "      </div>` : \"\";",
   "    return `<div class=\"stack\" style=\"gap:16px\">",
   "      ${emptyBanner}",
   "      <div class=\"stats-grid\">",
@@ -4475,7 +5518,7 @@ var app_client_default = [
   "            <div class=\"group-row ${selectedProxies.includes(p.id) ? \"selected\" : \"\"}\" data-proxy=\"${esc(p.id)}\">",
   "              <span class=\"checkbox ${selectedProxies.includes(p.id) ? \"on\" : \"\"}\">${icon(\"check\", 11)}</span>",
   "              <span class=\"g-name\">${esc(p.flag || \"\")} ${esc(p.name)}</span>",
-  "              <span class=\"chip tiny\">${p.type === \"socks5\" ? \"SOCKS5\" : \"ProxyIP\"}${p.latency ? ` \u00b7 ${p.latency}ms` : \"\"}</span>",
+  "              <span class=\"chip tiny\">${esc(String(p.protocol || p.type || \"proxyip\").toUpperCase())}${p.latency ? ` \u00b7 ${p.latency}ms` : \"\"}</span>",
   "            </div>",
   "          `).join(\"\") || `<div class=\"tiny muted\" style=\"padding:8px\">${L(\"No proxies saved yet. Add locations in Proxy Hub.\", \"\u067e\u0631\u0648\u06a9\u0633\u06cc \u062b\u0628\u062a \u0646\u0634\u062f\u0647\u061b \u0627\u0632 \u0628\u062e\u0634 \u067e\u0631\u0648\u06a9\u0633\u06cc \u0648 \u0644\u0648\u06a9\u06cc\u0634\u0646 \u0627\u0636\u0627\u0641\u0647 \u06a9\u0646\u06cc\u062f.\")}</div>`}",
   "        </div>",
@@ -4609,6 +5652,8 @@ var app_client_default = [
   "                <button class=\"btn btn-sm\" data-copy=\"${esc(data.clashUrl || (data.subUrl + \"/clash\"))}\">${icon(\"copy\", 12)} Clash YAML</button>",
   "                <button class=\"btn btn-sm\" data-copy=\"${esc(data.fragmentUrl || (data.subUrl + \"/fragment\"))}\">${icon(\"shield\", 12)} Fragment JSON</button>",
   "                <button class=\"btn btn-sm\" data-copy=\"${esc(data.singboxUrl || (data.subUrl + \"/singbox\"))}\">${icon(\"copy\", 12)} Sing-box JSON</button>",
+  "                <button class=\"btn btn-sm\" data-copy=\"${esc(data.warpUrl || (data.subUrl + \"/warp\"))}\">${icon(\"flame\", 12)} WARP Conf</button>",
+  "                <button class=\"btn btn-sm btn-primary\" data-act=\"download-vip-card\" data-id=\"${esc(user.id)}\">${icon(\"sparkles\", 12)} ${L(\"VIP Card\", \"\u06a9\u0627\u0631\u062a VIP \u0627\u0634\u062a\u0631\u0627\u06a9\")}</button>",
   "                <a class=\"btn btn-sm\" href=\"${esc(data.subUrl)}\" target=\"_blank\" rel=\"noopener\">${icon(\"external\", 12)} ${L(\"Open Portal\", \"\u0635\u0641\u062d\u0647 \u0627\u0634\u062a\u0631\u0627\u06a9\")}</a>",
   "              </div>",
   "            </div>",
@@ -5088,6 +6133,50 @@ var app_client_default = [
   "        </div>",
   "      </div>",
   "      <div class=\"card\">",
+  "        <div class=\"card-head\">",
+  "          <h3>${L(\"Stealth Camouflage & Secret Path\", \"\u062d\u0627\u0644\u062a \u0645\u062e\u0641\u06cc\u200c\u0633\u0627\u0632\u06cc \u0648 \u0633\u0627\u06cc\u062a \u067e\u0648\u0634\u0634\u06cc (\u0636\u062f \u0634\u0646\u0627\u0633\u0627\u06cc\u06cc)\")}</h3>",
+  "          <span class=\"chip ${(settings.stealth && settings.stealth.enabled) ? \"green\" : \"\"}\">${(settings.stealth && settings.stealth.enabled) ? L(\"Stealth ON\", \"\u0645\u062e\u0641\u06cc \u0641\u0639\u0627\u0644\") : L(\"Standard\", \"\u0639\u0627\u062f\u06cc\")}</span>",
+  "        </div>",
+  "        <div class=\"card-body form-grid\">",
+  "          <div class=\"row between\" style=\"padding:10px 12px;border:1px solid var(--border);border-radius:9px;background:var(--elevated)\">",
+  "            <div>",
+  "              <div style=\"font-weight:600;font-size:13px\">${L(\"Enable Stealth Decoy Mode\", \"\u0641\u0639\u0627\u0644\u200c\u0633\u0627\u0632\u06cc \u0633\u0627\u06cc\u062a \u067e\u0648\u0634\u0634\u06cc \u0631\u0648\u06cc \u062f\u0627\u0645\u0646\u0647 \u0627\u0635\u0644\u06cc\")}</div>",
+  "              <div class=\"tiny muted\">${L(\"Hides /login from scanners. Only your secret URL opens the admin login.\", \"\u0635\u0641\u062d\u0647 \u0648\u0631\u0648\u062f \u0631\u0627 \u0645\u062e\u0641\u06cc \u0645\u06cc\u200c\u06a9\u0646\u062f\u061b \u0641\u0642\u0637 \u0628\u0627 \u0622\u062f\u0631\u0633 \u0645\u062e\u0641\u06cc \u0632\u06cc\u0631 \u0645\u06cc\u200c\u062a\u0648\u0627\u0646\u06cc\u062f \u0648\u0627\u0631\u062f \u0634\u0648\u06cc\u062f.\")}</div>",
+  "            </div>",
+  "            <span class=\"switch ${(settings.stealth && settings.stealth.enabled) ? \"on\" : \"\"}\" id=\"sStealthOn\" data-act=\"toggle-switch\"></span>",
+  "          </div>",
+  "          <div class=\"form-row\">",
+  "            <div class=\"field\"><label class=\"label\">${L(\"Secret Login Path\", \"\u0622\u062f\u0631\u0633 \u0645\u062e\u0641\u06cc \u0648\u0631\u0648\u062f \u0627\u062f\u0645\u06cc\u0646\")}</label><input class=\"input mono\" id=\"sStealthPath\" value=\"${esc((settings.stealth && settings.stealth.secretPath) || \"/admin-edge\")}\" placeholder=\"/admin-edge\"></div>",
+  "            <div class=\"field\"><label class=\"label\">${L(\"Decoy Mode\", \"\u0646\u0648\u0639 \u0633\u0627\u06cc\u062a \u067e\u0648\u0634\u0634\u06cc\")}</label>",
+  "              <select class=\"select\" id=\"sDecoyMode\">",
+  "                <option value=\"cloud-status\" ${(settings.stealth && settings.stealth.decoyMode) !== \"proxy\" ? \"selected\" : \"\"}>${L(\"Built-in Cloud Status Page\", \"\u0635\u0641\u062d\u0647 \u0648\u0636\u0639\u06cc\u062a \u0633\u0631\u0648\u0631 \u062c\u0639\u0644\u06cc (\u062f\u0627\u062e\u0644\u06cc)\")}</option>",
+  "                <option value=\"proxy\" ${(settings.stealth && settings.stealth.decoyMode) === \"proxy\" ? \"selected\" : \"\"}>${L(\"Reverse Proxy External Website\", \"\u0646\u0645\u0627\u06cc\u0634 \u0632\u0646\u062f\u0647 \u06cc\u06a9 \u0633\u0627\u06cc\u062a \u062e\u0627\u0631\u062c\u06cc\")}</option>",
+  "              </select>",
+  "            </div>",
+  "          </div>",
+  "          <div class=\"field\"><label class=\"label\">${L(\"Decoy Website URL (for Reverse Proxy mode)\", \"\u0622\u062f\u0631\u0633 \u0633\u0627\u06cc\u062a \u062e\u0627\u0631\u062c\u06cc \u067e\u0648\u0634\u0634\u06cc\")}</label><input class=\"input mono\" id=\"sDecoyUrl\" value=\"${esc((settings.stealth && settings.stealth.decoyUrl) || \"https://example.com\")}\" placeholder=\"https://example.com\"></div>",
+  "        </div>",
+  "      </div>",
+  "",
+  "      <div class=\"card\">",
+  "        <div class=\"card-head\">",
+  "          <h3>${L(\"Admin Alert Bot (Separate from Channel Bot)\", \"\u0631\u0628\u0627\u062a \u0647\u0634\u062f\u0627\u0631 \u0627\u062f\u0645\u06cc\u0646 (\u0645\u062c\u0632\u0627 \u0627\u0632 \u0631\u0628\u0627\u062a \u06a9\u0627\u0646\u0627\u0644)\")}</h3>",
+  "          <button class=\"btn btn-sm\" data-act=\"test-telegram\">${icon(\"telegram\", 13)} ${L(\"Send Test Alert\", \"\u0627\u0631\u0633\u0627\u0644 \u067e\u06cc\u0627\u0645 \u062a\u0633\u062a\")}</button>",
+  "        </div>",
+  "        <div class=\"card-body form-grid\">",
+  "          <div class=\"form-row\">",
+  "            <div class=\"field\"><label class=\"label\">${L(\"Telegram Bot Token\", \"\u062a\u0648\u06a9\u0646 \u0631\u0628\u0627\u062a \u062a\u0644\u06af\u0631\u0627\u0645\")}</label><input class=\"input mono\" id=\"sTgBot\" value=\"${esc(settings.telegramBot || \"\")}\" placeholder=\"123456:ABC-DEF...\"></div>",
+  "            <div class=\"field\"><label class=\"label\">${L(\"Admin Chat ID\", \"\u0622\u06cc\u062f\u06cc \u0639\u062f\u062f\u06cc \u0627\u062f\u0645\u06cc\u0646 (Chat ID)\")}</label><input class=\"input mono\" id=\"sTgChat\" value=\"${esc(settings.telegramChatId || \"\")}\" placeholder=\"123456789\"></div>",
+  "          </div>",
+  "          <div class=\"row\" style=\"gap:16px;flex-wrap:wrap\">",
+  "            <label class=\"row\" style=\"gap:7px;cursor:pointer\"><span class=\"checkbox ${(settings.telegramAlerts && settings.telegramAlerts.onLogin !== false) ? \"on\" : \"\"}\" id=\"tgOnLogin\" data-act=\"toggle-check\">${icon(\"check\", 11)}</span> ${L(\"Admin Login\", \"\u0648\u0631\u0648\u062f \u0627\u062f\u0645\u06cc\u0646\")}</label>",
+  "            <label class=\"row\" style=\"gap:7px;cursor:pointer\"><span class=\"checkbox ${(settings.telegramAlerts && settings.telegramAlerts.onLoginFail !== false) ? \"on\" : \"\"}\" id=\"tgOnFail\" data-act=\"toggle-check\">${icon(\"check\", 11)}</span> ${L(\"Failed Login Alerts\", \"\u062a\u0644\u0627\u0634 \u0646\u0627\u0645\u0648\u0641\u0642 \u0648\u0631\u0648\u062f\")}</label>",
+  "            <label class=\"row\" style=\"gap:7px;cursor:pointer\"><span class=\"checkbox ${(settings.telegramAlerts && settings.telegramAlerts.onUserCreate !== false) ? \"on\" : \"\"}\" id=\"tgOnUser\" data-act=\"toggle-check\">${icon(\"check\", 11)}</span> ${L(\"New User Created\", \"\u0633\u0627\u062e\u062a \u06a9\u0627\u0631\u0628\u0631 \u062c\u062f\u06cc\u062f\")}</label>",
+  "          </div>",
+  "        </div>",
+  "      </div>",
+  "",
+  "      <div class=\"card\">",
   "        <div class=\"card-head\"><h3>${L(\"Backup & Restore\", \"\u0628\u06a9\u0627\u067e \u0648 \u0628\u0627\u0632\u06cc\u0627\u0628\u06cc \u06a9\u0644 \u067e\u0646\u0644\")}</h3></div>",
   "        <div class=\"card-body stack\">",
   "          <div class=\"row\" style=\"gap:10px;flex-wrap:wrap\">",
@@ -5431,59 +6520,52 @@ var app_client_default = [
   "  }",
   "",
   "  async function openOnboardingWizard() {",
-  "    let proxies = state.cache.proxies || [];",
-  "    if (!proxies.length) {",
-  "      try { proxies = (await api(\"/api/proxies\")).proxies || []; state.cache.proxies = proxies; } catch { proxies = []; }",
-  "    }",
-  "    const body = `<div class=\"stack\" style=\"gap:16px\">",
-  "      <div class=\"card card-pad\" style=\"background:linear-gradient(135deg,rgba(245,158,11,.10),rgba(59,130,246,.08));border-color:rgba(245,158,11,.35)\">",
+  "    const body = `<div class=\"stack\" style=\"gap:14px\">",
+  "      <div class=\"card card-pad\" style=\"background:linear-gradient(135deg,rgba(245,158,11,.12),rgba(56,189,248,.09));border-color:rgba(245,158,11,.4)\">",
   "        <div class=\"row\" style=\"gap:12px\">",
-  "          <span style=\"width:38px;height:38px;flex-shrink:0\">${LOGO}</span>",
+  "          <span style=\"width:40px;height:40px;flex-shrink:0\">${LOGO}</span>",
   "          <div>",
-  "            <div style=\"font-weight:750;font-size:15px\">${L(\"PasarGuard Edge \u2014 First-Time Connect Setup\", \"\u0631\u0627\u0647\u200c\u0627\u0646\u062f\u0627\u0632\u06cc \u0647\u0648\u0634\u0645\u0646\u062f \u067e\u0627\u0633\u0627\u0631\u06af\u0627\u0631\u062f \u2014 \u0627\u062a\u0635\u0627\u0644 \u062f\u0631 \u06f3 \u0642\u062f\u0645\")}</div>",
-  "            <div class=\"tiny muted\">${L(\"Scan a Clean IP, add it to your configs, pick your Proxy location, and go live immediately.\", \"\u0627\u0628\u062a\u062f\u0627 \u0622\u06cc\u200c\u067e\u06cc \u062a\u0645\u06cc\u0632 \u0627\u0633\u06a9\u0646 \u06a9\u0646\u06cc\u062f\u060c \u0628\u0647 \u06a9\u0627\u0646\u0641\u06cc\u06af \u0627\u0636\u0627\u0641\u0647 \u06a9\u0646\u06cc\u062f\u060c \u0644\u0648\u06a9\u06cc\u0634\u0646 \u067e\u0631\u0648\u06a9\u0633\u06cc \u0631\u0627 \u0627\u0646\u062a\u062e\u0627\u0628 \u06a9\u0646\u06cc\u062f \u0648 \u0648\u0635\u0644 \u0634\u0648\u06cc\u062f.\")}</div>",
+  "            <div style=\"font-weight:750;font-size:15.5px\">${L(\"First-Time Setup \u2014 Clean IP Scanner\", \"\u0634\u0631\u0648\u0639 \u0627\u0648\u0644\u06cc\u0647 \u2014 \u0627\u0633\u06a9\u0646\u0631 \u0622\u06cc\u200c\u067e\u06cc \u062a\u0645\u06cc\u0632 \u06a9\u0644\u0648\u062f\u0641\u0644\u0631\")}</div>",
+  "            <div class=\"tiny muted\" style=\"margin-top:2px\">${L(\"Scan and add at least one Clean IP so your configs connect at full speed. This screen only appears once for new setups.\", \"\u0628\u0631\u0627\u06cc \u0627\u062a\u0635\u0627\u0644 \u067e\u0631\u0633\u0631\u0639\u062a\u060c \u0647\u0645\u06cc\u0646 \u0627\u0648\u0644 \u0622\u06cc\u200c\u067e\u06cc \u062a\u0645\u06cc\u0632 \u0627\u0633\u06a9\u0646 \u0648 \u0628\u0647 \u06a9\u0627\u0646\u0641\u06cc\u06af \u0627\u0636\u0627\u0641\u0647 \u06a9\u0646\u06cc\u062f. \u0627\u06cc\u0646 \u0635\u0641\u062d\u0647 \u0641\u0642\u0637 \u0628\u0631\u0627\u06cc \u0634\u0631\u0648\u0639 \u0627\u0648\u0644\u06cc\u0647 \u0646\u0645\u0627\u06cc\u0634 \u062f\u0627\u062f\u0647 \u0645\u06cc\u200c\u0634\u0648\u062f.\")}</div>",
   "          </div>",
   "        </div>",
   "      </div>",
   "",
   "      <div class=\"card card-pad stack\" style=\"gap:12px\">",
   "        <div class=\"row between\">",
-  "          <strong>1. ${L(\"Scan & Add Clean IP to Config\", \"\u0627\u0633\u06a9\u0646 \u0648 \u0627\u0641\u0632\u0648\u062f\u0646 \u0622\u06cc\u200c\u067e\u06cc \u062a\u0645\u06cc\u0632 \u0628\u0647 \u06a9\u0627\u0646\u0641\u06cc\u06af\")}</strong>",
-  "          <span class=\"chip blue\" id=\"wizScanStatus\">${L(\"Ready\", \"\u0622\u0645\u0627\u062f\u0647\")}</span>",
+  "          <strong>${icon(\"radar\", 14)} ${L(\"Live Clean IP Scanner\", \"\u0627\u0633\u06a9\u0646\u0631 \u0632\u0646\u062f\u0647 \u0622\u06cc\u200c\u067e\u06cc \u062a\u0645\u06cc\u0632\")}</strong>",
+  "          <span class=\"chip blue\" id=\"wizScanStatus\">${L(\"Ready to scan\", \"\u0622\u0645\u0627\u062f\u0647 \u0627\u0633\u06a9\u0646\")}</span>",
   "        </div>",
-  "        <div class=\"progress\" style=\"height:7px\"><span id=\"wizProg\" style=\"width:0%\"></span></div>",
+  "        <div class=\"progress\" style=\"height:8px\"><span id=\"wizProg\" style=\"width:0%\"></span></div>",
   "        <div class=\"row\" style=\"gap:8px;flex-wrap:wrap\">",
-  "          <button class=\"btn btn-primary\" id=\"wizStartScan\">${icon(\"radar\", 14)} ${L(\"Auto Scan Clean IPs Now\", \"\u0627\u0633\u06a9\u0646 \u062e\u0648\u062f\u06a9\u0627\u0631 \u0622\u06cc\u200c\u067e\u06cc \u062a\u0645\u06cc\u0632\")}</button>",
-  "          <button class=\"btn\" id=\"wizApplyClean\" disabled>${icon(\"check\", 14)} ${L(\"Add Found IPs to Config\", \"\u0627\u0641\u0632\u0648\u062f\u0646 \u0622\u06cc\u200c\u067e\u06cc\u200c\u0647\u0627\u06cc \u067e\u06cc\u062f\u0627 \u0634\u062f\u0647 \u0628\u0647 \u06a9\u0627\u0646\u0641\u06cc\u06af\")}</button>",
+  "          <button class=\"btn btn-primary\" id=\"wizStartScan\">${icon(\"radar\", 14)} ${L(\"Scan Clean IPs Now\", \"\u0634\u0631\u0648\u0639 \u0627\u0633\u06a9\u0646 \u0622\u06cc\u200c\u067e\u06cc \u062a\u0645\u06cc\u0632\")}</button>",
+  "          <button class=\"btn\" id=\"wizFetchOnline\">${icon(\"globe\", 14)} ${L(\"Fetch Ready Clean IPs\", \"\u062f\u0631\u06cc\u0627\u0641\u062a \u0622\u0646\u0644\u0627\u06cc\u0646 \u0622\u06cc\u200c\u067e\u06cc \u062a\u0645\u06cc\u0632\")}</button>",
+  "          <button class=\"btn\" id=\"wizApplyClean\" disabled>${icon(\"check\", 14)} ${L(\"Add to Config & Enter\", \"\u0627\u0641\u0632\u0648\u062f\u0646 \u0628\u0647 \u06a9\u0627\u0646\u0641\u06cc\u06af \u0648 \u0648\u0631\u0648\u062f\")}</button>",
   "        </div>",
   "        <div id=\"wizIpList\" class=\"row\" style=\"gap:6px;flex-wrap:wrap\"></div>",
-  "        <div class=\"field\">",
-  "          <label class=\"label tiny muted\">${L(\"Or paste your own Clean IPs / CloudflareST output:\", \"\u06cc\u0627 \u0622\u06cc\u200c\u067e\u06cc\u200c\u0647\u0627\u06cc \u062a\u0645\u06cc\u0632 \u062e\u0648\u062f\u062a\u0627\u0646 \u0631\u0627 \u0627\u06cc\u0646\u062c\u0627 Paste \u06a9\u0646\u06cc\u062f:\")}</label>",
-  "          <div class=\"row\" style=\"gap:8px\">",
-  "            <input class=\"input mono\" id=\"wizManualIp\" placeholder=\"172.65.153.108, 172.64.43.182\">",
-  "            <button class=\"btn\" id=\"wizAddManual\">${L(\"Add IP\", \"\u0627\u0641\u0632\u0648\u062f\u0646\")}</button>",
-  "          </div>",
-  "        </div>",
   "      </div>",
   "",
   "      <div class=\"card card-pad stack\" style=\"gap:10px\">",
-  "        <div class=\"row between\">",
-  "          <strong>2. ${L(\"Verify Multi-Location Proxies\", \"\u062a\u0633\u062a \u0648 \u0641\u0639\u0627\u0644\u200c\u0633\u0627\u0632\u06cc \u0644\u0648\u06a9\u06cc\u0634\u0646\u200c\u0647\u0627\u06cc \u067e\u0631\u0648\u06a9\u0633\u06cc\")}</strong>",
-  "          <button class=\"btn btn-sm\" id=\"wizTestProxies\">${icon(\"zap\", 13)} ${L(\"Test Locations\", \"\u062a\u0633\u062a \u067e\u06cc\u0646\u06af \u0644\u0648\u06a9\u06cc\u0634\u0646\u200c\u0647\u0627\")}</button>",
+  "        <div class=\"field\">",
+  "          <label class=\"label tiny muted\">${L(\"Or paste your own Clean IPs / pick a Clean Domain:\", \"\u06cc\u0627 \u0622\u06cc\u200c\u067e\u06cc \u062a\u0645\u06cc\u0632 \u062e\u0648\u062f\u062a\u0627\u0646 \u0631\u0627 Paste \u06a9\u0646\u06cc\u062f / \u062f\u0627\u0645\u0646\u0647 \u062a\u0645\u06cc\u0632 \u0627\u0646\u062a\u062e\u0627\u0628 \u06a9\u0646\u06cc\u062f:\")}</label>",
+  "          <div class=\"row\" style=\"gap:8px\">",
+  "            <input class=\"input mono\" id=\"wizManualIp\" placeholder=\"172.65.153.108, 172.64.43.182\">",
+  "            <button class=\"btn btn-primary\" id=\"wizAddManual\">${icon(\"plus\", 13)} ${L(\"Add & Enter\", \"\u0627\u0641\u0632\u0648\u062f\u0646 \u0648 \u0648\u0631\u0648\u062f\")}</button>",
+  "          </div>",
   "        </div>",
-  "        <div class=\"row\" id=\"wizProxyChips\" style=\"gap:6px;flex-wrap:wrap\">",
-  "          ${proxies.map((p) => `<span class=\"chip ${p.status === \"online\" ? \"green\" : \"\"}\">${esc(p.flag || \"\")} ${esc(p.name)}${p.latency ? ` (${p.latency}ms)` : \"\"}</span>`).join(\"\")}",
+  "        <div class=\"row\" style=\"gap:6px;flex-wrap:wrap\">",
+  "          ${CLEAN_DOMAINS.slice(0, 5).map((dm) => `<button type=\"button\" class=\"btn btn-sm\" data-wiz-dom=\"${esc(dm)}\">+ ${esc(dm)}</button>`).join(\"\")}",
   "        </div>",
   "      </div>",
   "    </div>`;",
   "",
   "    const d = dialog({",
-  "      title: `${icon(\"rocket\", 16)} ${L(\"Quick Connect Wizard\", \"\u0631\u0627\u0647\u200c\u0627\u0646\u062f\u0627\u0632\u06cc \u0633\u0631\u06cc\u0639 \u0627\u062a\u0635\u0627\u0644\")}`,",
+  "      title: `${icon(\"radar\", 16)} ${L(\"Clean IP Scanner \u2014 First Start\", \"\u0627\u0633\u06a9\u0646\u0631 \u0622\u06cc\u200c\u067e\u06cc \u062a\u0645\u06cc\u0632 \u2014 \u0634\u0631\u0648\u0639 \u0627\u0648\u0644\u06cc\u0647\")}`,",
   "      body,",
   "      wide: true,",
-  "      footer: `<button class=\"btn btn-ghost\" id=\"wizSkip\">${L(\"Skip for now\", \"\u0641\u0639\u0644\u0627\u064b \u0631\u062f \u06a9\u0646\")}</button>",
+  "      footer: `<button class=\"btn btn-ghost\" id=\"wizSkip\">${L(\"Skip & Enter Panel\", \"\u0631\u062f \u0634\u062f\u0646 \u0648 \u0648\u0631\u0648\u062f \u0628\u0647 \u067e\u0646\u0644\")}</button>",
   "        <div class=\"spacer\"></div>",
-  "        <button class=\"btn btn-primary\" id=\"wizCreateUser\">${icon(\"plus\", 14)} ${L(\"Finish & Create User\", \"\u067e\u0627\u06cc\u0627\u0646 \u0648 \u0633\u0627\u062e\u062a \u06a9\u0627\u0631\u0628\u0631\")}</button>`",
+  "        <button class=\"btn btn-primary\" id=\"wizDoneBtn\" disabled>${icon(\"check\", 14)} ${L(\"Enter Dashboard\", \"\u0648\u0631\u0648\u062f \u0628\u0647 \u062f\u0627\u0634\u0628\u0648\u0631\u062f\")}</button>`",
   "    });",
   "",
   "    const updateWiz = () => {",
@@ -5491,54 +6573,67 @@ var app_client_default = [
   "      const sEl = d.root.querySelector(\"#wizScanStatus\");",
   "      const listEl = d.root.querySelector(\"#wizIpList\");",
   "      const applyBtn = d.root.querySelector(\"#wizApplyClean\");",
-  "      const pctV = scannerState.total ? Math.round((scannerState.progress / scannerState.total) * 100) : 0;",
+  "      const doneBtn = d.root.querySelector(\"#wizDoneBtn\");",
+  "      const pctV = scannerState.total ? Math.round((scannerState.progress / scannerState.total) * 100) : (scannerState.results.length ? 100 : 0);",
   "      if (pEl) pEl.style.width = `${pctV}%`;",
-  "      if (sEl) sEl.textContent = `${scannerState.statusText} (${scannerState.progress}/${scannerState.total})`;",
+  "      if (sEl) sEl.textContent = scannerState.total ? `${scannerState.statusText} (${scannerState.progress}/${scannerState.total})` : scannerState.statusText;",
   "      if (listEl) {",
   "        listEl.innerHTML = scannerState.results.slice(0, 8).map((r) =>",
-  "          `<span class=\"chip green mono\">${esc(r.ip)} \u00b7 ${r.latency}ms</span>`",
+  "          `<span class=\"chip green mono\">${esc(r.ip)}${r.latency ? ` \u00b7 ${r.latency}ms` : \"\"}</span>`",
   "        ).join(\"\");",
   "      }",
   "      if (applyBtn) applyBtn.disabled = !scannerState.results.length;",
+  "      if (doneBtn) doneBtn.disabled = !scannerState.results.length;",
   "    };",
   "",
   "    d.root.querySelector(\"#wizStartScan\").addEventListener(\"click\", async () => {",
   "      await runIpScanner({ count: 32, maxLatency: 650, concurrency: 8, autoSave: true, mode: \"hybrid\", onUpdate: updateWiz });",
   "      updateWiz();",
   "    });",
+  "    d.root.querySelector(\"#wizFetchOnline\").addEventListener(\"click\", async () => {",
+  "      scannerState.statusText = L(\"Fetching verified Clean IPs...\", \"\u062f\u0631 \u062d\u0627\u0644 \u062f\u0631\u06cc\u0627\u0641\u062a \u0622\u06cc\u200c\u067e\u06cc \u062a\u0645\u06cc\u0632...\");",
+  "      updateWiz();",
+  "      try {",
+  "        const resp = await api(\"/api/scanner/fetch-online\");",
+  "        scannerState.results = resp.results || [];",
+  "        scannerState.total = scannerState.results.length;",
+  "        scannerState.progress = scannerState.results.length;",
+  "        scannerState.statusText = L(`Loaded ${scannerState.results.length} Clean IPs`, `${scannerState.results.length} \u0622\u06cc\u200c\u067e\u06cc \u062a\u0645\u06cc\u0632 \u062f\u0631\u06cc\u0627\u0641\u062a \u0634\u062f`);",
+  "        if (scannerState.results.length) await applyCleanIpsToPanel(scannerState.results.slice(0, 6), true);",
+  "        updateWiz();",
+  "      } catch (e) {",
+  "        toast(e.message, \"error\");",
+  "      }",
+  "    });",
   "    d.root.querySelector(\"#wizApplyClean\").addEventListener(\"click\", async () => {",
   "      if (!scannerState.results.length) return;",
-  "      await applyCleanIpsToPanel(scannerState.results, true);",
+  "      await applyCleanIpsToPanel(scannerState.results.slice(0, 6), true);",
+  "      d.close();",
+  "      render();",
   "    });",
   "    d.root.querySelector(\"#wizAddManual\").addEventListener(\"click\", async () => {",
   "      const list = extractIpsFromText(d.root.querySelector(\"#wizManualIp\").value);",
-  "      if (!list.length) return toast(L(\"Enter valid IP(s)\", \"\u0622\u06cc\u200c\u067e\u06cc \u0645\u0639\u062a\u0628\u0631 \u0648\u0627\u0631\u062f \u06a9\u0646\u06cc\u062f\"), \"error\");",
+  "      if (!list.length) return toast(L(\"Enter valid IP or domain\", \"\u0622\u06cc\u200c\u067e\u06cc \u06cc\u0627 \u062f\u0627\u0645\u0646\u0647 \u0645\u0639\u062a\u0628\u0631 \u0648\u0627\u0631\u062f \u06a9\u0646\u06cc\u062f\"), \"error\");",
   "      await applyCleanIpsToPanel(list, true);",
-  "      d.root.querySelector(\"#wizIpList\").innerHTML = list.map((r) => `<span class=\"chip green mono\">${esc(r.ip)}</span>`).join(\"\");",
+  "      d.close();",
+  "      render();",
   "    });",
-  "    d.root.querySelector(\"#wizTestProxies\").addEventListener(\"click\", async (e) => {",
-  "      const btn = e.currentTarget;",
-  "      btn.disabled = true;",
-  "      try {",
-  "        const resp = await api(\"/api/proxies/test\", { method: \"POST\", body: JSON.stringify({}) });",
-  "        state.cache.proxies = resp.proxies || [];",
-  "        d.root.querySelector(\"#wizProxyChips\").innerHTML = (resp.proxies || []).map((p) =>",
-  "          `<span class=\"chip ${p.status === \"online\" ? \"green\" : \"red\"}\">${esc(p.flag || \"\")} ${esc(p.name)} ${p.status === \"online\" ? `(${p.latency}ms)` : \"\u00d7\"}</span>`",
-  "        ).join(\"\");",
-  "      } catch (err) {",
-  "        toast(err.message, \"error\");",
-  "      } finally {",
-  "        btn.disabled = false;",
-  "      }",
+  "    d.root.querySelectorAll(\"[data-wiz-dom]\").forEach((btn) => {",
+  "      btn.addEventListener(\"click\", () => {",
+  "        const inp = d.root.querySelector(\"#wizManualIp\");",
+  "        const dm = btn.getAttribute(\"data-wiz-dom\");",
+  "        inp.value = inp.value.trim() ? `${inp.value.trim()}, ${dm}` : dm;",
+  "      });",
   "    });",
   "    d.root.querySelector(\"#wizSkip\").addEventListener(\"click\", async () => {",
   "      try { await api(\"/api/settings\", { method: \"PATCH\", body: JSON.stringify({ onboardingDone: true }) }); state.settings.onboardingDone = true; } catch {}",
   "      d.close();",
+  "      render();",
   "    });",
-  "    d.root.querySelector(\"#wizCreateUser\").addEventListener(\"click\", async () => {",
+  "    d.root.querySelector(\"#wizDoneBtn\").addEventListener(\"click\", async () => {",
   "      try { await api(\"/api/settings\", { method: \"PATCH\", body: JSON.stringify({ onboardingDone: true }) }); state.settings.onboardingDone = true; } catch {}",
   "      d.close();",
-  "      openUserDialog(null);",
+  "      render();",
   "    });",
   "  }",
   "",
@@ -5697,133 +6792,649 @@ var app_client_default = [
   "    </div>`;",
   "  }",
   "",
+  "  const proxyUiState = {",
+  "    showAdd: false,",
+  "    showBulk: false,",
+  "    testedCandidate: null,",
+  "    testingCandidate: false,",
+  "    testHtml: \"\",",
+  "    bulkResults: [],",
+  "    bulkRunning: false,",
+  "    expandedIds: new Set(),",
+  "  };",
+  "",
+  "  const SUGGEST_CATALOG = [",
+  "    {",
+  "      id: \"free-proxy\",",
+  "      titleEn: \"Free Proxy List (HTTP / SOCKS5)\",",
+  "      titleFa: \"\u0633\u0627\u06cc\u062a\u200c\u0647\u0627\u06cc \u067e\u0631\u0648\u06a9\u0633\u06cc \u0631\u0627\u06cc\u06af\u0627\u0646 (HTTP / SOCKS5)\",",
+  "      badge: \"8 Sources\",",
+  "      items: [",
+  "        { name: \"Free-Proxy-List.net\", url: \"https://free-proxy-list.net/\", desc: \"Updated every 10 min \u00b7 HTTP/HTTPS proxies\" },",
+  "        { name: \"ProxyScrape Free Proxy List\", url: \"https://proxyscrape.com/free-proxy-list\", desc: \"Filter by country, timeout & SOCKS5/HTTP\" },",
+  "        { name: \"iplocate / free-proxy-list (GitHub)\", url: \"https://github.com/iplocate/free-proxy-list/blob/main/all-proxies.txt\", desc: \"Raw text list ready for Bulk Proxy Checker\" },",
+  "        { name: \"GeoNode Free Proxy List\", url: \"https://geonode.com/free-proxy-list\", desc: \"High-uptime SOCKS5 & HTTP by country\" },",
+  "        { name: \"FreeProxy.World\", url: \"https://www.freeproxy.world/\", desc: \"Country + speed + anonymity filter\" },",
+  "        { name: \"Hide.mn Proxy List\", url: \"https://hide.mn/en/proxy-list/\", desc: \"Clean European & US proxy relays\" },",
+  "        { name: \"Spys.one\", url: \"https://spys.one/en/\", desc: \"Detailed latency & ASN proxy directory\" },",
+  "        { name: \"ProxyDB\", url: \"https://proxydb.net/\", desc: \"Live-tested public SOCKS5 & HTTP list\" }",
+  "      ]",
+  "    },",
+  "    {",
+  "      id: \"cf-hunting\",",
+  "      titleEn: \"Cloudflare ProxyIP Hunting (Multi-Location)\",",
+  "      titleFa: \"\u0645\u0648\u062a\u0648\u0631\u0647\u0627\u06cc \u062c\u0633\u062a\u062c\u0648\u06cc ProxyIP \u06a9\u0644\u0648\u062f\u0641\u0644\u0631 (\u0686\u0646\u062f\u0644\u0648\u06a9\u06cc\u0634\u0646)\",",
+  "      badge: \"Pro Queries\",",
+  "      items: [",
+  "        { name: \"FOFA Search\", url: \"https://en.fofa.info/\", dork: 'server==\"cloudflare\" && port==\"443\" && asn!=\"13335\" && asn!=\"209242\" && country==\"DE\"', desc: \"Change country==DE to NL, US, SG, FI, GB\" },",
+  "        { name: \"Shodan Engine\", url: \"https://www.shodan.io/\", dork: 'http.headers_hash:-1457141145 port:443 -asn:AS13335', desc: \"Global high-bandwidth Cloudflare ProxyIPs\" },",
+  "        { name: \"Censys Search\", url: \"https://search.censys.io/\", dork: 'services.http.response.headers.server: cloudflare and not autonomous_system.asn: 13335', desc: \"Port 443 reverse-proxied servers\" },",
+  "        { name: \"Hunter.how\", url: \"https://hunter.how/\", dork: 'header.server==\"cloudflare\" && ip.country==\"DE\" && port==\"443\" && as.number!=\"13335\"', desc: \"Untouched clean residential & DC relays\" }",
+  "      ]",
+  "    },",
+  "    {",
+  "      id: \"clients\",",
+  "      titleEn: \"Recommended Clients\",",
+  "      titleFa: \"\u06a9\u0644\u0627\u06cc\u0646\u062a\u200c\u0647\u0627\u06cc \u067e\u06cc\u0634\u0646\u0647\u0627\u062f\u06cc \u0627\u062a\u0635\u0627\u0644\",",
+  "      badge: \"Apps\",",
+  "      items: [",
+  "        { name: \"v2rayNG (Android)\", url: \"https://github.com/2dust/v2rayNG/releases\", desc: \"Best for VLESS, Trojan & Anti-DPI Fragment\" },",
+  "        { name: \"v2rayN (Windows / Linux)\", url: \"https://github.com/2dust/v2rayN/releases\", desc: \"Desktop client with Real Delay & Sing-box\" },",
+  "        { name: \"Hiddify Next (All Platforms)\", url: \"https://github.com/hiddify/hiddify-app/releases\", desc: \"Auto-imports Sub, WARP & Sing-box\" },",
+  "        { name: \"PattNG (Android)\", url: \"https://github.com/patterniha/PattNG\", desc: \"Lightweight anti-censorship fork\" },",
+  "        { name: \"PattN (Desktop)\", url: \"https://github.com/patterniha/PattN\", desc: \"Desktop companion client\" },",
+  "        { name: \"Clash Verge Rev\", url: \"https://github.com/clash-verge-rev/clash-verge-rev/releases\", desc: \"Best for /clash YAML + Chain Proxy\" }",
+  "      ]",
+  "    },",
+  "    {",
+  "      id: \"scanners\",",
+  "      titleEn: \"IP / SNI Scanners & Diagnostics\",",
+  "      titleFa: \"\u0627\u0633\u06a9\u0646\u0631\u0647\u0627\u06cc \u0622\u06cc\u200c\u067e\u06cc \u0648 \u062a\u0633\u062a \u067e\u06cc\u0646\u06af\",",
+  "      badge: \"Tools\",",
+  "      items: [",
+  "        { name: \"CloudflareSpeedTest\", url: \"https://github.com/XIU2/CloudflareSpeedTest/releases\", desc: \"Scan on your ISP, paste output directly in Scanner\" },",
+  "        { name: \"Network Checker\", url: \"https://github.com/mirarr-app/network-checker\", desc: \"Cross-platform network & edge scanner\" },",
+  "        { name: \"SenPaiScanner\", url: \"https://github.com/MatinSenPai/SenPaiScanner\", desc: \"Fast Cloudflare IP & SNI scanner\" },",
+  "        { name: \"Check-Host.net\", url: \"https://check-host.net/check-tcp\", desc: \"Verify TCP-443 reachability from Iran nodes\" },",
+  "        { name: \"IPInfo Lookup\", url: \"https://ipinfo.io/\", desc: \"Inspect real ASN, country & datacenter quality\" }",
+  "      ]",
+  "    }",
+  "  ];",
+  "",
   "  async function loadProxies() {",
   "    const data = await api(\"/api/proxies\");",
   "    state.cache.proxies = data.proxies || [];",
   "    return state.cache.proxies;",
   "  }",
   "",
+  "  function renderProxyTestResultHtml(r) {",
+  "    if (!r) return \"\";",
+  "    if (r.working) {",
+  "      return `<div style=\"padding:10px 12px;border-radius:10px;border:1px solid rgba(34,197,94,.45);background:rgba(34,197,94,.08);display:flex;flex-wrap:wrap;gap:10px;align-items:center\">",
+  "        <span class=\"chip green\">\u2714 ${L(\"Connected\", \"\u0645\u062a\u0635\u0644 \u0634\u062f\")}</span>",
+  "        <span class=\"chip blue\">${esc(String(r.protocol || \"\").toUpperCase())}</span>",
+  "        <span class=\"mono tiny\"><b>${r.ping_ms || 0} ms</b></span>",
+  "        ${r.egress_ip ? `<span class=\"mono tiny muted\">IP: ${esc(r.egress_ip)}</span>` : \"\"}",
+  "        ${r.country_name ? `<span class=\"tiny\">${esc(r.country_flag || \"\")} ${esc(r.country_name)}</span>` : \"\"}",
+  "      </div>`;",
+  "    }",
+  "    return `<div style=\"padding:10px 12px;border-radius:10px;border:1px solid rgba(239,68,68,.45);background:rgba(239,68,68,.08);color:var(--danger);font-size:12.5px\">",
+  "      \u2716 ${esc(r.error || L(\"Proxy connection failed\", \"\u0627\u062a\u0635\u0627\u0644 \u0628\u0647 \u067e\u0631\u0648\u06a9\u0633\u06cc \u0646\u0627\u0645\u0648\u0641\u0642 \u0628\u0648\u062f\"))}",
+  "    </div>`;",
+  "  }",
+  "",
   "  function proxiesPage(proxies) {",
+  "    const onlineCnt = proxies.filter((p) => p.status === \"online\" || p.working).length;",
   "    return `<div class=\"stack\">",
-  "      <div class=\"card\">",
+  "      <div class=\"three-col\">",
+  "        ${statCard({ label: L(\"Saved External Proxies\", \"\u067e\u0631\u0648\u06a9\u0633\u06cc\u200c\u0647\u0627\u06cc \u062e\u0627\u0631\u062c\u06cc \u062b\u0628\u062a\u200c\u0634\u062f\u0647\"), iconName: \"compass\", value: proxies.length, foot: `<span class=\"chip green\">${onlineCnt} ${L(\"verified\", \"\u062a\u0627\u06cc\u06cc\u062f\u0634\u062f\u0647\")}</span>` })}",
+  "        ${statCard({ label: L(\"Supported Protocols\", \"\u067e\u0631\u0648\u062a\u06a9\u0644\u200c\u0647\u0627\u06cc \u067e\u0634\u062a\u06cc\u0628\u0627\u0646\u06cc\u200c\u0634\u062f\u0647\"), iconName: \"zap\", value: \"3\", foot: `<span class=\"chip blue\">SOCKS5 \u00b7 HTTP CONNECT \u00b7 ProxyIP</span>` })}",
+  "        ${statCard({ label: L(\"Free Proxy Sources\", \"\u0645\u0646\u0627\u0628\u0639 \u067e\u0631\u0648\u06a9\u0633\u06cc \u0631\u0627\u06cc\u06af\u0627\u0646\"), iconName: \"bookmark\", value: \"12+\", foot: `<button class=\"btn btn-sm\" data-act=\"nav\" data-page=\"suggest\">${L(\"Open Suggest Hub\", \"\u0645\u0634\u0627\u0647\u062f\u0647 \u0633\u0627\u06cc\u062a\u200c\u0647\u0627\")}</button>` })}",
+  "      </div>",
+  "",
+  "      ${proxyUiState.showAdd ? `<div class=\"card\" style=\"border-color:rgba(56,189,248,.4)\">",
   "        <div class=\"card-head\">",
-  "          <h3>${L(\"Multi-Location ProxyIP & SOCKS5 Registry\", \"\u0644\u06cc\u0633\u062a \u067e\u0631\u0648\u06a9\u0633\u06cc\u200c\u0647\u0627 \u0648 \u0644\u0648\u06a9\u06cc\u0634\u0646\u200c\u0647\u0627\u06cc \u062e\u0631\u0648\u062c\u06cc\")}</h3>",
-  "          <div class=\"row\" style=\"gap:8px\">",
-  "            <span class=\"tiny muted\">${proxies.length} ${L(\"locations\", \"\u0644\u0648\u06a9\u06cc\u0634\u0646\")}</span>",
+  "          <h3>${icon(\"plus\", 15)} ${L(\"Add External Proxy (Test Required Before Save)\", \"\u0627\u0641\u0632\u0648\u062f\u0646 \u067e\u0631\u0648\u06a9\u0633\u06cc \u062e\u0627\u0631\u062c\u06cc (\u062a\u0633\u062a \u0627\u062a\u0635\u0627\u0644 \u0642\u0628\u0644 \u0627\u0632 \u0630\u062e\u06cc\u0631\u0647)\")}</h3>",
+  "          <button class=\"icon-btn\" data-act=\"toggle-px-add\">${icon(\"x\")}</button>",
+  "        </div>",
+  "        <div class=\"card-body stack\">",
+  "          <div class=\"form-row\">",
+  "            <div class=\"field\"><label class=\"label\">${L(\"Host (IP or Domain)\", \"\u0622\u062f\u0631\u0633 (IP \u06cc\u0627 \u062f\u0627\u0645\u0646\u0647)\")}</label><input class=\"input mono\" id=\"pxHost\" placeholder=\"1.2.3.4\" autocomplete=\"off\"></div>",
+  "            <div class=\"field\"><label class=\"label\">${L(\"Port\", \"\u067e\u0648\u0631\u062a\")}</label><input class=\"input mono\" id=\"pxPort\" type=\"number\" min=\"1\" max=\"65535\" placeholder=\"1080\"></div>",
+  "          </div>",
+  "          <div class=\"form-row\">",
+  "            <div class=\"field\"><label class=\"label\">${L(\"Country (Optional \u2014 Auto-Detected)\", \"\u06a9\u0634\u0648\u0631 (\u0627\u062e\u062a\u06cc\u0627\u0631\u06cc \u2014 \u062a\u0634\u062e\u06cc\u0635 \u062e\u0648\u062f\u06a9\u0627\u0631)\")}</label><input class=\"input\" id=\"pxCountry\" placeholder=\"Germany / DE / \ud83c\udde9\ud83c\uddea\"></div>",
+  "            <div class=\"field\"><label class=\"label\">${L(\"Detection Mode\", \"\u062d\u0627\u0644\u062a \u062a\u0634\u062e\u06cc\u0635 \u067e\u0631\u0648\u062a\u06a9\u0644\")}</label>",
+  "              <select class=\"select\" id=\"pxProtoMode\">",
+  "                <option value=\"auto\">${L(\"Auto-Detect (SOCKS5 / HTTP / ProxyIP)\", \"\u062a\u0634\u062e\u06cc\u0635 \u062e\u0648\u062f\u06a9\u0627\u0631 (SOCKS5 / HTTP / ProxyIP)\")}</option>",
+  "                <option value=\"socks5\">SOCKS5 Only</option>",
+  "                <option value=\"http\">HTTP CONNECT Only</option>",
+  "                <option value=\"proxyip\">Cloudflare ProxyIP (Port 443)</option>",
+  "              </select>",
+  "            </div>",
+  "          </div>",
+  "          <div class=\"collapse\">",
+  "            <div class=\"collapse-head\" data-act=\"collapse\">${icon(\"lock\")}<span>${L(\"Username & Password (Optional)\", \"\u0646\u0627\u0645 \u06a9\u0627\u0631\u0628\u0631\u06cc \u0648 \u0631\u0645\u0632 (\u0627\u062e\u062a\u06cc\u0627\u0631\u06cc)\")}</span><span class=\"chev\">${icon(\"chevron\")}</span></div>",
+  "            <div class=\"collapse-body\">",
+  "              <div class=\"tiny muted\" style=\"margin-bottom:8px\">${L(\"Leave empty if the proxy does not require authentication.\", \"\u0627\u06af\u0631 \u067e\u0631\u0648\u06a9\u0633\u06cc \u0634\u0646\u0627\u0633\u0647 \u0646\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u062f \u0627\u06cc\u0646 \u0628\u062e\u0634 \u0631\u0627 \u062e\u0627\u0644\u06cc \u0628\u06af\u0630\u0627\u0631\u06cc\u062f.\")}</div>",
+  "              <div class=\"form-row\">",
+  "                <div class=\"field\"><label class=\"label\">Username</label><input class=\"input mono\" id=\"pxUser\" autocomplete=\"off\"></div>",
+  "                <div class=\"field\"><label class=\"label\">Password</label><input class=\"input mono\" id=\"pxPass\" type=\"password\" autocomplete=\"new-password\"></div>",
+  "              </div>",
+  "            </div>",
+  "          </div>",
+  "          <div id=\"pxTestResultBox\">${proxyUiState.testHtml}</div>",
+  "          <div class=\"row\" style=\"gap:8px;flex-wrap:wrap\">",
+  "            <button class=\"btn\" id=\"pxTestBtn\" data-act=\"px-test-new\">${icon(\"zap\", 14)} ${L(\"Test Connection\", \"\u062a\u0633\u062a \u0627\u062a\u0635\u0627\u0644\")}</button>",
+  "            <button class=\"btn btn-primary\" id=\"pxSaveBtn\" data-act=\"px-save-new\" ${proxyUiState.testedCandidate ? \"\" : \"disabled\"}>${icon(\"check\", 14)} ${L(\"Save Proxy\", \"\u0630\u062e\u06cc\u0631\u0647 \u067e\u0631\u0648\u06a9\u0633\u06cc\")}</button>",
   "          </div>",
   "        </div>",
-  "        <div class=\"table-wrap\">",
-  "          <table class=\"table\">",
-  "            <thead><tr>",
-  "              <th>${L(\"Location\", \"\u0644\u0648\u06a9\u06cc\u0634\u0646\")}</th>",
-  "              <th>${L(\"Address (IP:Port)\", \"\u0622\u062f\u0631\u0633 \u067e\u0631\u0648\u06a9\u0633\u06cc\")}</th>",
-  "              <th>${L(\"Protocol\", \"\u0646\u0648\u0639\")}</th>",
-  "              <th>${L(\"Edge Ping\", \"\u067e\u06cc\u0646\u06af \u0632\u0646\u062f\u0647\")}</th>",
-  "              <th>${L(\"Status\", \"\u0648\u0636\u0639\u06cc\u062a\")}</th>",
-  "              <th style=\"text-align:end\">${L(\"Actions\", \"\u0639\u0645\u0644\u06cc\u0627\u062a\")}</th>",
-  "            </tr></thead>",
-  "            <tbody>",
-  "              ${proxies.map((p) => `<tr>",
-  "                <td><div class=\"row\" style=\"gap:9px\"><span style=\"font-size:18px\">${esc(p.flag || \"\ud83c\udf10\")}</span><div><div style=\"font-weight:600\">${esc(p.name)}</div><div class=\"tiny muted\">${esc(p.country || \"AUTO\")} \u00b7 ${esc(p.id)}</div></div></div></td>",
-  "                <td><span class=\"mono tiny\">${esc(p.address)}</span></td>",
-  "                <td><span class=\"badge ${p.type === \"socks5\" ? \"badge-active\" : \"badge-on_hold\"}\">${p.type === \"socks5\" ? \"SOCKS5\" : \"ProxyIP\"}</span></td>",
-  "                <td><span class=\"chip ${p.status === \"online\" ? \"green\" : p.status === \"offline\" ? \"red\" : \"\"}\">${p.latency ? p.latency + \" ms\" : (p.status === \"offline\" ? L(\"Offline\", \"\u0622\u0641\u0644\u0627\u06cc\u0646\") : L(\"Untested\", \"\u062a\u0633\u062a \u0646\u0634\u062f\u0647\"))}</span></td>",
-  "                <td>${p.enabled !== false ? statusBadge(\"active\") : statusBadge(\"disabled\")}</td>",
-  "                <td><div class=\"actions\">",
-  "                  <button class=\"icon-btn\" data-act=\"test-single-proxy\" data-id=\"${esc(p.id)}\" title=\"${L(\"Test TCP Ping\", \"\u062a\u0633\u062a \u067e\u06cc\u0646\u06af\")}\">${icon(\"zap\")}</button>",
-  "                  <button class=\"icon-btn\" data-act=\"toggle-proxy\" data-id=\"${esc(p.id)}\" title=\"${L(\"Enable/Disable\", \"\u0641\u0639\u0627\u0644/\u063a\u06cc\u0631\u0641\u0639\u0627\u0644\")}\">${icon(\"power\")}</button>",
-  "                  <button class=\"icon-btn\" data-act=\"delete-proxy\" data-id=\"${esc(p.id)}\" title=\"${L(\"Delete\", \"\u062d\u0630\u0641\")}\">${icon(\"trash\")}</button>",
-  "                </div></td>",
-  "              </tr>`).join(\"\") || `<tr><td colspan=\"6\"><div class=\"empty\">${icon(\"compass\", 32)}<strong>${L(\"No proxies configured\", \"\u067e\u0631\u0648\u06a9\u0633\u06cc \u062b\u0628\u062a \u0646\u0634\u062f\u0647\")}</strong></div></td></tr>`}",
-  "            </tbody>",
-  "          </table>",
+  "      </div>` : \"\"}",
+  "",
+  "      ${proxyUiState.showBulk ? `<div class=\"card\" style=\"border-color:rgba(245,158,11,.45)\">",
+  "        <div class=\"card-head\">",
+  "          <h3>${icon(\"bulk\", 15)} ${L(\"Bulk Proxy Checker & Importer (Up to 20 at once)\", \"\u062a\u0633\u062a \u0648 \u0648\u0631\u0648\u062f \u06af\u0631\u0648\u0647\u06cc \u067e\u0631\u0648\u06a9\u0633\u06cc (\u062a\u0627 \u06f2\u06f0 \u0639\u062f\u062f \u0647\u0645\u0632\u0645\u0627\u0646)\")}</h3>",
+  "          <button class=\"icon-btn\" data-act=\"toggle-px-bulk\">${icon(\"x\")}</button>",
   "        </div>",
-  "      </div>",
+  "        <div class=\"card-body stack\">",
+  "          <div class=\"field\">",
+  "            <label class=\"label\">${L(\"Paste proxy list (ip:port or user:pass@ip:port \u2014 one per line)\", \"\u0644\u06cc\u0633\u062a \u067e\u0631\u0648\u06a9\u0633\u06cc \u0631\u0627 Paste \u06a9\u0646\u06cc\u062f (\u0647\u0631 \u062e\u0637 \u06cc\u06a9 ip:port \u06cc\u0627 user:pass@ip:port)\")}</label>",
+  "            <textarea class=\"textarea mono\" id=\"pxBulkInput\" style=\"min-height:110px\" placeholder=\"185.199.108.153:1080&#10;45.155.68.129:8133&#10;user:pass@1.2.3.4:1080\"></textarea>",
+  "          </div>",
+  "          <div class=\"row\" style=\"gap:8px;flex-wrap:wrap\">",
+  "            <button class=\"btn btn-primary\" data-act=\"px-bulk-test\">${icon(\"zap\", 14)} ${L(\"Test All Concurrently\", \"\u062a\u0633\u062a \u0647\u0645\u0632\u0645\u0627\u0646 \u0647\u0645\u0647\")}</button>",
+  "            ${proxyUiState.bulkResults.filter((x) => x.working).length ? `<button class=\"btn\" data-act=\"px-bulk-save\">${icon(\"check\", 14)} ${L(`Import ${proxyUiState.bulkResults.filter((x) => x.working).length} Working`, `\u0627\u0641\u0632\u0648\u062f\u0646 ${proxyUiState.bulkResults.filter((x) => x.working).length} \u067e\u0631\u0648\u06a9\u0633\u06cc \u0633\u0627\u0644\u0645`)}</button>` : \"\"}",
+  "          </div>",
+  "          ${proxyUiState.bulkResults.length ? `<div class=\"table-wrap\"><table class=\"table\">",
+  "            <thead><tr><th>Proxy</th><th>Protocol</th><th>Location</th><th>Ping</th><th>Status</th></tr></thead>",
+  "            <tbody>${proxyUiState.bulkResults.map((r) => `<tr>",
+  "              <td class=\"mono tiny\">${esc(r.host)}:${r.port}</td>",
+  "              <td><span class=\"chip tiny blue\">${esc((r.protocol || \"\u2014\").toUpperCase())}</span></td>",
+  "              <td>${esc(r.country_flag || \"\ud83c\udf10\")} ${esc(r.country_name || r.egress_ip || \"\u2014\")}</td>",
+  "              <td class=\"mono tiny\">${r.working ? r.ping_ms + \" ms\" : \"\u2014\"}</td>",
+  "              <td><span class=\"badge ${r.working ? \"badge-active\" : \"badge-disabled\"}\">${r.working ? \"OK\" : \"FAIL\"}</span></td>",
+  "            </tr>`).join(\"\")}</tbody>",
+  "          </table></div>` : \"\"}",
+  "        </div>",
+  "      </div>` : \"\"}",
   "",
   "      <div class=\"card\">",
   "        <div class=\"card-head\">",
-  "          <h3>${L(\"Default Proxy & Clean IP Hunting Sources\", \"\u0633\u0627\u06cc\u062a\u200c\u0647\u0627\u06cc \u067e\u06cc\u0634\u200c\u0641\u0631\u0636 \u0628\u0631\u062f\u0627\u0634\u062a\u0646 \u067e\u0631\u0648\u06a9\u0633\u06cc \u062a\u0645\u06cc\u0632 \u0648 \u0644\u0648\u06a9\u06cc\u0634\u0646\")}</h3>",
-  "          <span class=\"chip blue\">${L(\"Curated Tools\", \"\u0645\u0646\u0627\u0628\u0639 \u0645\u0646\u062a\u062e\u0628\")}</span>",
+  "          <h3>${L(\"External Proxies (Accordion Cards)\", \"\u0644\u06cc\u0633\u062a \u067e\u0631\u0648\u06a9\u0633\u06cc\u200c\u0647\u0627\u06cc \u062e\u0627\u0631\u062c\u06cc\")}</h3>",
+  "          <span class=\"chip blue\">${proxies.length} ${L(\"proxies\", \"\u067e\u0631\u0648\u06a9\u0633\u06cc\")}</span>",
   "        </div>",
-  "        <div class=\"card-body\">",
-  "          <div class=\"three-col\">",
-  "            ${PROXY_SOURCES.map((src) => `<div class=\"card card-pad stack\" style=\"gap:10px;background:var(--elevated)\">",
+  "        <div class=\"card-body stack\" style=\"gap:10px\">",
+  "          ${proxies.map((p) => {",
+  "            const isOpen = proxyUiState.expandedIds.has(p.id);",
+  "            const active = p.enabled !== false;",
+  "            const stCls = active ? (p.status === \"online\" || p.working ? \"badge-active\" : \"badge-on_hold\") : \"badge-disabled\";",
+  "            const stTxt = active ? (p.status === \"online\" || p.working ? L(\"Online\", \"\u0622\u0646\u0644\u0627\u06cc\u0646\") : L(\"Untested\", \"\u062a\u0633\u062a \u0646\u0634\u062f\u0647\")) : L(\"Disabled\", \"\u063a\u06cc\u0631\u0641\u0639\u0627\u0644\");",
+  "            return `<div class=\"collapse ${isOpen ? \"open\" : \"\"}\" style=\"${active ? \"\" : \"opacity:.62\"}\">",
+  "              <div class=\"collapse-head\" data-act=\"toggle-px-card\" data-id=\"${esc(p.id)}\">",
+  "                <span style=\"font-size:20px;line-height:1\">${esc(p.flag || \"\ud83c\udf10\")}</span>",
+  "                <div style=\"flex:1;min-width:0\">",
+  "                  <div class=\"row\" style=\"gap:8px;flex-wrap:wrap\">",
+  "                    <strong style=\"font-size:13.5px\">${esc(p.name || p.host)}</strong>",
+  "                    <span class=\"chip tiny blue\">${esc(String(p.protocol || p.type || \"proxyip\").toUpperCase())}</span>",
+  "                    ${p.latency ? `<span class=\"chip tiny green mono\">${p.latency} ms</span>` : \"\"}",
+  "                    ${p.assignedUsersCount ? `<span class=\"chip tiny\">${p.assignedUsersCount} ${L(\"user(s)\", \"\u06a9\u0627\u0631\u0628\u0631\")}</span>` : \"\"}",
+  "                  </div>",
+  "                  <div class=\"mono tiny muted truncate\">${esc(p.host)}:${p.port}${p.username ? ` \u00b7 ${esc(p.username)}` : \"\"}</div>",
+  "                </div>",
+  "                <span class=\"badge ${stCls}\">${stTxt}</span>",
+  "                <span class=\"chev\">${icon(\"chevron\")}</span>",
+  "              </div>",
+  "              <div class=\"collapse-body\">",
+  "                <div class=\"kv\" style=\"margin-bottom:12px\">",
+  "                  <span class=\"k\">${L(\"Ping\", \"\u067e\u06cc\u0646\u06af \u0632\u0646\u062f\u0647\")}</span><span class=\"v mono\">${p.latency ? p.latency + \" ms\" : \"\u2014\"}</span>",
+  "                  <span class=\"k\">${L(\"Egress IP\", \"\u0622\u06cc\u200c\u067e\u06cc \u062e\u0631\u0648\u062c\u06cc (Egress)\")}</span><span class=\"v mono\">${esc(p.egressIp || \"\u2014\")}</span>",
+  "                  <span class=\"k\">${L(\"Last Test\", \"\u0622\u062e\u0631\u06cc\u0646 \u062a\u0633\u062a\")}</span><span class=\"v\">${p.lastTestAt ? fmtDate(p.lastTestAt) : \"\u2014\"}</span>",
+  "                  <span class=\"k\">${L(\"Assigned Users\", \"\u06a9\u0627\u0631\u0628\u0631\u0627\u0646 \u0645\u062a\u0635\u0644\")}</span><span class=\"v\">${p.assignedUsersCount || 0}</span>",
+  "                  ${p.error ? `<span class=\"k\">${L(\"Error\", \"\u062e\u0637\u0627\")}</span><span class=\"v\" style=\"color:var(--danger)\">${esc(p.error)}</span>` : \"\"}",
+  "                </div>",
+  "                <div class=\"row\" style=\"gap:8px;flex-wrap:wrap\">",
+  "                  <button class=\"btn btn-sm\" data-act=\"test-single-proxy\" data-id=\"${esc(p.id)}\">${icon(\"zap\", 13)} ${L(\"Re-Test Ping\", \"\u062a\u0633\u062a \u0645\u062c\u062f\u062f\")}</button>",
+  "                  <button class=\"btn btn-sm btn-primary\" data-act=\"px-manage-users\" data-id=\"${esc(p.id)}\">${icon(\"users\", 13)} ${L(\"Manage Users\", \"\u0645\u062f\u06cc\u0631\u06cc\u062a \u06a9\u0627\u0631\u0628\u0631\u0627\u0646\")}</button>",
+  "                  <button class=\"btn btn-sm\" data-act=\"toggle-proxy\" data-id=\"${esc(p.id)}\">${icon(\"power\", 13)} ${active ? L(\"Disable\", \"\u063a\u06cc\u0631\u0641\u0639\u0627\u0644\") : L(\"Enable\", \"\u0641\u0639\u0627\u0644\")}</button>",
+  "                  <button class=\"btn btn-sm btn-danger\" data-act=\"delete-proxy\" data-id=\"${esc(p.id)}\">${icon(\"trash\", 13)} ${L(\"Delete\", \"\u062d\u0630\u0641\")}</button>",
+  "                </div>",
+  "              </div>",
+  "            </div>`;",
+  "          }).join(\"\") || `<div class=\"empty\">${icon(\"compass\", 32)}<strong>${L(\"No external proxies yet\", \"\u0647\u0646\u0648\u0632 \u067e\u0631\u0648\u06a9\u0633\u06cc \u062e\u0627\u0631\u062c\u06cc \u0627\u0636\u0627\u0641\u0647 \u0646\u0634\u062f\u0647\")}</strong><span>${L(\"Click Add Proxy or Bulk Check above, or open Suggest Hub for free proxy lists.\", \"\u0631\u0648\u06cc \u0627\u0641\u0632\u0648\u062f\u0646 \u067e\u0631\u0648\u06a9\u0633\u06cc \u06cc\u0627 \u062a\u0633\u062a \u06af\u0631\u0648\u0647\u06cc \u0628\u0632\u0646\u06cc\u062f.\")}</span></div>`}",
+  "        </div>",
+  "      </div>",
+  "    </div>`;",
+  "  }",
+  "",
+  "  async function openProxyUsersModal(proxyId) {",
+  "    try {",
+  "      const data = await api(`/api/proxies/${proxyId}/users`);",
+  "      const px = data.proxy;",
+  "      const users = data.users || [];",
+  "      const selected = new Set(users.filter((u) => u.assigned).map((u) => u.id));",
+  "      const body = `<div class=\"stack\">",
+  "        <div class=\"tiny muted\">${L(\"Check users who should route through\", \"\u06a9\u0627\u0631\u0628\u0631\u0627\u0646\u06cc \u06a9\u0647 \u0628\u0627\u06cc\u062f \u0627\u0632 \u0627\u06cc\u0646 \u067e\u0631\u0648\u06a9\u0633\u06cc \u0639\u0628\u0648\u0631 \u06a9\u0646\u0646\u062f \u0631\u0627 \u062a\u06cc\u06a9 \u0628\u0632\u0646\u06cc\u062f:\")} <b>${esc(px.flag || \"\")} ${esc(px.name)}</b></div>",
+  "        <div class=\"group-list\" style=\"max-height:280px;overflow-y:auto\">",
+  "          ${users.map((u) => `<div class=\"group-row ${selected.has(u.id) ? \"selected\" : \"\"}\" data-uid=\"${esc(u.id)}\">",
+  "            <span class=\"checkbox ${selected.has(u.id) ? \"on\" : \"\"}\">${icon(\"check\", 11)}</span>",
+  "            <span class=\"g-name\">${esc(u.username)}</span>",
+  "            ${statusBadge(u.status)}",
+  "          </div>`).join(\"\") || `<div class=\"empty\" style=\"padding:20px\">${L(\"No users created yet\", \"\u0647\u0646\u0648\u0632 \u06a9\u0627\u0631\u0628\u0631\u06cc \u0633\u0627\u062e\u062a\u0647 \u0646\u0634\u062f\u0647\")}</div>`}",
+  "        </div>",
+  "      </div>`;",
+  "      const d = dialog({",
+  "        title: `${icon(\"users\", 15)} ${L(\"Assign Users to Proxy\", \"\u0627\u062e\u062a\u0635\u0627\u0635 \u06a9\u0627\u0631\u0628\u0631\u0627\u0646 \u0628\u0647 \u067e\u0631\u0648\u06a9\u0633\u06cc\")}`,",
+  "        body,",
+  "        footer: `<button class=\"btn\" data-close>${L(\"Cancel\", \"\u0627\u0646\u0635\u0631\u0627\u0641\")}</button>",
+  "          <button class=\"btn btn-primary\" id=\"savePxUsersBtn\">${icon(\"check\", 14)} ${L(\"Save Assignments\", \"\u0630\u062e\u06cc\u0631\u0647\")}</button>`",
+  "      });",
+  "      d.root.querySelectorAll(\".group-row[data-uid]\").forEach((row) => {",
+  "        row.addEventListener(\"click\", () => {",
+  "          const uid = row.dataset.uid;",
+  "          if (selected.has(uid)) selected.delete(uid); else selected.add(uid);",
+  "          row.classList.toggle(\"selected\", selected.has(uid));",
+  "          row.querySelector(\".checkbox\").classList.toggle(\"on\", selected.has(uid));",
+  "        });",
+  "      });",
+  "      d.root.querySelector(\"#savePxUsersBtn\").addEventListener(\"click\", async () => {",
+  "        try {",
+  "          await api(`/api/proxies/${proxyId}/users`, { method: \"POST\", body: JSON.stringify({ userIds: [...selected] }) });",
+  "          toast(L(\"Proxy user assignments updated!\", \"\u06a9\u0627\u0631\u0628\u0631\u0627\u0646 \u067e\u0631\u0648\u06a9\u0633\u06cc \u0628\u0631\u0648\u0632\u0631\u0633\u0627\u0646\u06cc \u0634\u062f\u0646\u062f!\"));",
+  "          d.close();",
+  "          render();",
+  "        } catch (e) {",
+  "          toast(e.message, \"error\");",
+  "        }",
+  "      });",
+  "    } catch (e) {",
+  "      toast(e.message, \"error\");",
+  "    }",
+  "  }",
+  "",
+  "  function suggestPage() {",
+  "    return `<div class=\"stack\">",
+  "      ${SUGGEST_CATALOG.map((cat, idx) => `<div class=\"collapse ${idx === 0 ? \"open\" : \"\"}\">",
+  "        <div class=\"collapse-head\" data-act=\"collapse\">",
+  "          ${icon(\"bookmark\", 15)}",
+  "          <span style=\"flex:1;font-weight:700\">${isFa() ? cat.titleFa : cat.titleEn}</span>",
+  "          <span class=\"chip blue tiny\">${esc(cat.badge)}</span>",
+  "          <span class=\"chev\">${icon(\"chevron\")}</span>",
+  "        </div>",
+  "        <div class=\"collapse-body\">",
+  "          <div class=\"two-col\" style=\"gap:10px\">",
+  "            ${cat.items.map((it) => `<div class=\"card card-pad stack\" style=\"gap:8px;background:var(--elevated)\">",
   "              <div class=\"row between\">",
-  "                <strong style=\"font-size:13.5px\">${esc(src.name)}</strong>",
-  "                <span class=\"chip tiny blue\">${esc(src.tag)}</span>",
+  "                <strong style=\"font-size:13.5px\">${esc(it.name)}</strong>",
+  "                <a class=\"btn btn-sm btn-primary\" href=\"${esc(it.url)}\" target=\"_blank\" rel=\"noopener\">${icon(\"external\", 12)} ${L(\"Open\", \"\u0648\u0631\u0648\u062f\")}</a>",
   "              </div>",
-  "              <div class=\"tiny muted\" style=\"line-height:1.6;min-height:38px\">${isFa() ? src.descFa : src.descEn}</div>",
-  "              ${src.dork ? `<div class=\"mono tiny\" style=\"padding:7px 9px;border-radius:7px;background:var(--card);border:1px solid var(--border);overflow:hidden;text-overflow:ellipsis;white-space:nowrap\" title=\"${esc(src.dork)}\">${esc(src.dork)}</div>` : \"\"}",
-  "              <div class=\"row\" style=\"gap:6px;margin-top:auto\">",
-  "                <a class=\"btn btn-sm btn-primary\" href=\"${esc(src.url)}\" target=\"_blank\" rel=\"noopener\">${icon(\"external\", 13)} ${L(\"Open Site\", \"\u0648\u0631\u0648\u062f \u0628\u0647 \u0633\u0627\u06cc\u062a\")}</a>",
-  "                ${src.dork ? `<button class=\"btn btn-sm\" data-copy=\"${esc(src.dork)}\">${icon(\"copy\", 13)} ${L(\"Copy Query\", \"\u06a9\u067e\u06cc \u06a9\u0648\u0626\u0631\u06cc\")}</button>` : \"\"}",
-  "              </div>",
+  "              <div class=\"tiny muted\">${esc(it.desc || \"\")}</div>",
+  "              ${it.dork ? `<div class=\"row\" style=\"gap:6px\">",
+  "                <input class=\"input mono tiny\" readonly value=\"${esc(it.dork)}\" style=\"font-size:11px;padding:5px 8px\">",
+  "                <button class=\"btn btn-sm\" data-copy=\"${esc(it.dork)}\">${icon(\"copy\", 12)}</button>",
+  "              </div>` : \"\"}",
   "            </div>`).join(\"\")}",
+  "          </div>",
+  "        </div>",
+  "      </div>`).join(\"\")}",
+  "    </div>`;",
+  "  }",
+  "",
+  "  async function loadChannelBot() {",
+  "    const data = await api(\"/api/channel-bot\");",
+  "    state.cache.channelBot = data;",
+  "    return data;",
+  "  }",
+  "",
+  "  function channelBotPage(data) {",
+  "    const ch = data.channelBot || {};",
+  "    const proxies = data.proxies || [];",
+  "    const chosenPx = Array.isArray(ch.proxyIds) ? ch.proxyIds : [];",
+  "    return `<div class=\"stack\">",
+  "      <div class=\"alert\" style=\"border-color:rgba(14,165,233,.4);background:rgba(14,165,233,.08)\">",
+  "        ${icon(\"megaphone\")}",
+  "        <span>${L(",
+  "          \"This Channel Bot has its own independent Bot Token and works completely separately from the Admin Alert Bot in Settings. Runs automatically via Cloudflare Cron Trigger.\",",
+  "          \"\u0627\u06cc\u0646 \u0631\u0628\u0627\u062a \u06a9\u0627\u0646\u0627\u0644 \u062a\u0648\u06a9\u0646 \u0627\u062e\u062a\u0635\u0627\u0635\u06cc \u062e\u0648\u062f\u0634 \u0631\u0627 \u062f\u0627\u0631\u062f \u0648 \u06a9\u0627\u0645\u0644\u0627\u064b \u0645\u062c\u0632\u0627 \u0627\u0632 \u0631\u0628\u0627\u062a \u0647\u0634\u062f\u0627\u0631 \u0627\u062f\u0645\u06cc\u0646 (\u062f\u0631 \u062a\u0646\u0638\u06cc\u0645\u0627\u062a) \u0627\u0633\u062a. \u0631\u0648\u06cc \u06a9\u0644\u0648\u062f\u0641\u0644\u0631 \u0628\u0647\u200c\u0635\u0648\u0631\u062a \u062e\u0648\u062f\u06a9\u0627\u0631 \u0628\u0627 Cron \u067e\u0633\u062a \u0645\u06cc\u200c\u06af\u0630\u0627\u0631\u062f.\"",
+  "        )}</span>",
+  "      </div>",
+  "",
+  "      <div class=\"three-col\">",
+  "        ${statCard({ label: L(\"Channel Bot Status\", \"\u0648\u0636\u0639\u06cc\u062a \u0631\u0628\u0627\u062a \u06a9\u0627\u0646\u0627\u0644\"), iconName: \"megaphone\", value: ch.enabled ? L(\"Active\", \"\u0641\u0639\u0627\u0644\") : L(\"Paused\", \"\u0645\u062a\u0648\u0642\u0641\"), foot: `<span class=\"chip ${ch.enabled ? \"green\" : \"\"}\">${esc(ch.channel || L(\"No channel set\", \"\u06a9\u0627\u0646\u0627\u0644 \u062a\u0646\u0638\u06cc\u0645 \u0646\u0634\u062f\u0647\"))}</span>` })}",
+  "        ${statCard({ label: L(\"Published Posts\", \"\u067e\u0633\u062a\u200c\u0647\u0627\u06cc \u0645\u0646\u062a\u0634\u0631\u0634\u062f\u0647\"), iconName: \"check\", value: Number(ch.successCount) || 0, foot: `<span class=\"tiny muted\">${L(\"Errors:\", \"\u062e\u0637\u0627\u0647\u0627:\")} ${Number(ch.errorCount) || 0}</span>` })}",
+  "        ${statCard({ label: L(\"Last / Next Run\", \"\u0622\u062e\u0631\u06cc\u0646 \u0627\u0631\u0633\u0627\u0644\"), iconName: \"clock\", value: ch.lastRunAt ? timeAgo(ch.lastRunAt) : L(\"Never\", \"\u0647\u0631\u06af\u0632\"), foot: `<span class=\"tiny muted\">${ch.enabled && ch.nextRunAt ? `${L(\"Next:\", \"\u0628\u0639\u062f\u06cc:\")} ${fmtDate(ch.nextRunAt)}` : `${ch.intervalMinutes || 60}m cycle`}</span>` })}",
+  "      </div>",
+  "",
+  "      ${ch.lastError ? `<div class=\"alert\" style=\"border-color:rgba(239,68,68,.45);background:rgba(239,68,68,.08);color:var(--danger)\">${icon(\"alert\")}<span>${L(\"Last Error:\", \"\u0622\u062e\u0631\u06cc\u0646 \u062e\u0637\u0627:\")} ${esc(ch.lastError)}</span></div>` : \"\"}",
+  "",
+  "      <div class=\"two-col\">",
+  "        <div class=\"card\">",
+  "          <div class=\"card-head\">",
+  "            <h3>${L(\"Bot Credentials & Auto-Schedule\", \"\u062a\u0646\u0638\u06cc\u0645\u0627\u062a \u0631\u0628\u0627\u062a \u0648 \u0632\u0645\u0627\u0646\u200c\u0628\u0646\u062f\u06cc \u062e\u0648\u062f\u06a9\u0627\u0631\")}</h3>",
+  "            <span class=\"switch ${ch.enabled ? \"on\" : \"\"}\" id=\"cbEnabled\" data-act=\"toggle-switch\"></span>",
+  "          </div>",
+  "          <div class=\"card-body form-grid\">",
+  "            <div class=\"field\"><label class=\"label\">${L(\"Channel Bot Token (Dedicated)\", \"\u062a\u0648\u06a9\u0646 \u0627\u062e\u062a\u0635\u0627\u0635\u06cc \u0631\u0628\u0627\u062a \u06a9\u0627\u0646\u0627\u0644\")}</label><input class=\"input mono\" id=\"cbToken\" value=\"${esc(ch.token || \"\")}\" placeholder=\"987654:XYZ-ChannelBotToken...\"></div>",
+  "            <div class=\"form-row\">",
+  "              <div class=\"field\"><label class=\"label\">${L(\"Channel (@username or -100ID)\", \"\u0622\u06cc\u062f\u06cc \u06cc\u0627 \u0644\u06cc\u0646\u06a9 \u06a9\u0627\u0646\u0627\u0644\")}</label><input class=\"input mono\" id=\"cbChannel\" value=\"${esc(ch.channel || \"\")}\" placeholder=\"@my_channel or -100123456789\"></div>",
+  "              <div class=\"field\"><label class=\"label\">${L(\"Schedule Interval (Minutes)\", \"\u0632\u0645\u0627\u0646\u200c\u0628\u0646\u062f\u06cc \u0627\u0631\u0633\u0627\u0644 (\u062f\u0642\u06cc\u0642\u0647)\")}</label><input class=\"input mono\" id=\"cbInterval\" type=\"number\" min=\"15\" max=\"10080\" value=\"${Number(ch.intervalMinutes) || 60}\"></div>",
+  "            </div>",
+  "            <div class=\"form-row\">",
+  "              <div class=\"field\"><label class=\"label\">${L(\"Username Prefix\", \"\u067e\u06cc\u0634\u0648\u0646\u062f \u0646\u0627\u0645 \u06a9\u0627\u0631\u0628\u0631\u06cc\")}</label><input class=\"input mono\" id=\"cbPrefix\" value=\"${esc(ch.usernamePrefix || \"pg-ch\")}\" placeholder=\"pg-ch\"></div>",
+  "              <div class=\"field\"><label class=\"label\">${L(\"Traffic Limit (GB)\", \"\u062d\u062c\u0645 \u06a9\u0627\u0631\u0628\u0631 (GB)\")}</label><input class=\"input mono\" id=\"cbLimit\" type=\"number\" min=\"0\" value=\"${Number(ch.trafficLimitGb ?? 10)}\"></div>",
+  "            </div>",
+  "            <div class=\"form-row\">",
+  "              <div class=\"field\"><label class=\"label\">${L(\"Expire Duration (Days)\", \"\u0645\u062f\u062a \u0627\u0639\u062a\u0628\u0627\u0631 (\u0631\u0648\u0632)\")}</label><input class=\"input mono\" id=\"cbDays\" type=\"number\" min=\"0\" value=\"${Number(ch.expireDays ?? 1)}\"></div>",
+  "              <div class=\"field\"><label class=\"label\">${L(\"Options\", \"\u06af\u0632\u06cc\u0646\u0647\u200c\u0647\u0627\")}</label>",
+  "                <div class=\"stack\" style=\"gap:7px;padding-top:4px\">",
+  "                  <label class=\"row\" style=\"gap:7px;cursor:pointer\"><span class=\"checkbox ${ch.replacePrevious !== false ? \"on\" : \"\"}\" id=\"cbReplace\" data-act=\"toggle-check\">${icon(\"check\", 11)}</span> <span class=\"tiny\">${L(\"Replace previous user automatically\", \"\u062d\u0630\u0641 \u062e\u0648\u062f\u06a9\u0627\u0631 \u06a9\u0627\u0631\u0628\u0631 \u067e\u0633\u062a \u0642\u0628\u0644\u06cc\")}</span></label>",
+  "                  <label class=\"row\" style=\"gap:7px;cursor:pointer\"><span class=\"checkbox ${ch.includeQr !== false ? \"on\" : \"\"}\" id=\"cbQr\" data-act=\"toggle-check\">${icon(\"check\", 11)}</span> <span class=\"tiny\">${L(\"Send QR code image with post\", \"\u0627\u0631\u0633\u0627\u0644 \u062a\u0635\u0648\u06cc\u0631 QR Code \u0647\u0645\u0631\u0627\u0647 \u067e\u0633\u062a\")}</span></label>",
+  "                </div>",
+  "              </div>",
+  "            </div>",
+  "            <div class=\"field\">",
+  "              <label class=\"label\">${L(\"Assign External Proxy Locations to Channel Users (Optional)\", \"\u0627\u0646\u062a\u062e\u0627\u0628 \u0644\u0648\u06a9\u06cc\u0634\u0646/\u067e\u0631\u0648\u06a9\u0633\u06cc \u0628\u0631\u0627\u06cc \u06a9\u0627\u0646\u0641\u06cc\u06af \u06a9\u0627\u0646\u0627\u0644 (\u0627\u062e\u062a\u06cc\u0627\u0631\u06cc)\")}</label>",
+  "              <div class=\"row\" id=\"cbProxyChips\" style=\"gap:6px;flex-wrap:wrap\">",
+  "                ${proxies.filter((p) => p.enabled !== false).map((p) => `<button type=\"button\" class=\"btn btn-sm ${chosenPx.includes(p.id) ? \"btn-primary\" : \"\"}\" data-act=\"cb-toggle-px\" data-id=\"${esc(p.id)}\">${esc(p.flag || \"\")} ${esc(p.name)}</button>`).join(\"\") || `<span class=\"tiny muted\">${L(\"No external proxies yet\", \"\u067e\u0631\u0648\u06a9\u0633\u06cc \u062b\u0628\u062a \u0646\u0634\u062f\u0647\")}</span>`}",
+  "              </div>",
+  "            </div>",
+  "          </div>",
+  "        </div>",
+  "",
+  "        <div class=\"card\">",
+  "          <div class=\"card-head\"><h3>${L(\"Post Designer & Glass Inline Buttons\", \"\u0637\u0631\u0627\u062d \u067e\u0633\u062a \u06a9\u0627\u0646\u0627\u0644 \u0648 \u062f\u06a9\u0645\u0647\u200c\u0647\u0627\u06cc \u0634\u06cc\u0634\u0647\u200c\u0627\u06cc\")}</h3></div>",
+  "          <div class=\"card-body form-grid\">",
+  "            <div class=\"field\">",
+  "              <label class=\"label\">${L(\"HTML Caption Template\", \"\u0645\u062a\u0646 \u067e\u0633\u062a \u06a9\u0627\u0646\u0627\u0644 (HTML)\")}</label>",
+  "              <textarea class=\"textarea mono\" id=\"cbCaption\" style=\"min-height:145px;font-size:12px\">${esc(ch.captionTemplate || \"\")}</textarea>",
+  "              <div class=\"tiny muted\">${L(\"Variables:\", \"\u0645\u062a\u063a\u06cc\u0631\u0647\u0627:\")} <code>{panel}</code> <code>{username}</code> <code>{sub_url}</code> <code>{limit}</code> <code>{expire}</code> <code>{channel}</code></div>",
+  "            </div>",
+  "            <div class=\"form-row\">",
+  "              <div class=\"field\"><label class=\"label\">${L(\"Glass Button 1 (Subscription)\", \"\u062f\u06a9\u0645\u0647 \u0634\u06cc\u0634\u0647\u200c\u0627\u06cc \u06f1 (\u0644\u06cc\u0646\u06a9 \u0627\u0634\u062a\u0631\u0627\u06a9)\")}</label><input class=\"input\" id=\"cbBtnSub\" value=\"${esc(ch.btnSubText || \"\")}\" placeholder=\"\ud83d\udd17 \u062f\u0631\u06cc\u0627\u0641\u062a \u0627\u0634\u062a\u0631\u0627\u06a9\"></div>",
+  "              <div class=\"field\"><label class=\"label\">${L(\"Glass Button 2 (Channel)\", \"\u062f\u06a9\u0645\u0647 \u0634\u06cc\u0634\u0647\u200c\u0627\u06cc \u06f2 (\u0639\u0636\u0648\u06cc\u062a \u062f\u0631 \u06a9\u0627\u0646\u0627\u0644)\")}</label><input class=\"input\" id=\"cbBtnChan\" value=\"${esc(ch.btnChannelText || \"\")}\" placeholder=\"\ud83d\udce3 \u0639\u0636\u0648\u06cc\u062a \u062f\u0631 \u06a9\u0627\u0646\u0627\u0644\"></div>",
+  "            </div>",
+  "            <div class=\"row\" style=\"gap:8px;flex-wrap:wrap;margin-top:6px\">",
+  "              <button class=\"btn btn-primary\" data-act=\"cb-save\">${icon(\"check\", 14)} ${L(\"Save Channel Bot\", \"\u0630\u062e\u06cc\u0631\u0647 \u062a\u0646\u0638\u06cc\u0645\u0627\u062a\")}</button>",
+  "              <button class=\"btn\" data-act=\"cb-test\">${icon(\"zap\", 14)} ${L(\"Test Bot & Channel\", \"\u062a\u0633\u062a \u0631\u0628\u0627\u062a \u0648 \u06a9\u0627\u0646\u0627\u0644\")}</button>",
+  "              <button class=\"btn btn-primary\" style=\"background:linear-gradient(135deg,#0ea5e9,#6366f1);border:none\" data-act=\"cb-run\">${icon(\"rocket\", 14)} ${L(\"Publish Now to Channel\", \"\u0627\u0631\u0633\u0627\u0644 \u0641\u0648\u0631\u06cc \u0628\u0647 \u06a9\u0627\u0646\u0627\u0644\")}</button>",
+  "            </div>",
   "          </div>",
   "        </div>",
   "      </div>",
   "    </div>`;",
   "  }",
   "",
-  "  function openProxyDialog() {",
-  "    const flags = [",
-  "      [\"DE\", \"\ud83c\udde9\ud83c\uddea\", \"Germany\"],",
-  "      [\"NL\", \"\ud83c\uddf3\ud83c\uddf1\", \"Netherlands\"],",
-  "      [\"US\", \"\ud83c\uddfa\ud83c\uddf8\", \"United States\"],",
-  "      [\"GB\", \"\ud83c\uddec\ud83c\udde7\", \"United Kingdom\"],",
-  "      [\"FI\", \"\ud83c\uddeb\ud83c\uddee\", \"Finland\"],",
-  "      [\"FR\", \"\ud83c\uddeb\ud83c\uddf7\", \"France\"],",
-  "      [\"SG\", \"\ud83c\uddf8\ud83c\uddec\", \"Singapore\"],",
-  "      [\"TR\", \"\ud83c\uddf9\ud83c\uddf7\", \"Turkey\"],",
-  "      [\"AE\", \"\ud83c\udde6\ud83c\uddea\", \"UAE\"],",
-  "      [\"JP\", \"\ud83c\uddef\ud83c\uddf5\", \"Japan\"]",
+  "  async function loadRouting() {",
+  "    const data = await api(\"/api/settings\");",
+  "    state.settings = { ...state.settings, ...(data.settings || {}) };",
+  "    return state.settings;",
+  "  }",
+  "",
+  "  function routingPage(settings) {",
+  "    const rt = settings.routing || {};",
+  "    const ch = settings.chainProxy || {};",
+  "    const dnsPresets = [",
+  "      [\"https://dns.google/dns-query\", \"Google DoH (Fast & Reliable)\"],",
+  "      [\"https://dns.adguard-dns.com/dns-query\", \"AdGuard DoH (Built-in AdBlock)\"],",
+  "      [\"https://dns.quad9.net/dns-query\", \"Quad9 DoH (Malware Shield)\"],",
+  "      [\"https://1.1.1.1/dns-query\", \"Cloudflare 1.1.1.1 DoH\"]",
   "    ];",
-  "    const body = `<div class=\"form-grid\">",
-  "      <div class=\"form-row\">",
-  "        <div class=\"field\">",
-  "          <label class=\"label\">${L(\"Country / Preset\", \"\u06a9\u0634\u0648\u0631 \u0648 \u067e\u0631\u0686\u0645\")}</label>",
-  "          <select class=\"select\" id=\"pxCountry\">",
-  "            ${flags.map(([code, fl, nm]) => `<option value=\"${code}|${fl}|${nm}\">${fl} ${nm} (${code})</option>`).join(\"\")}",
-  "          </select>",
+  "    return `<div class=\"stack\">",
+  "      <div class=\"two-col\">",
+  "        <div class=\"card\">",
+  "          <div class=\"card-head\">",
+  "            <h3>${L(\"Smart Routing & Anti-Censorship Shield\", \"\u0642\u0648\u0627\u0646\u06cc\u0646 \u0645\u0633\u06cc\u0631\u06cc\u0627\u0628\u06cc \u0647\u0648\u0634\u0645\u0646\u062f \u0648 \u0633\u067e\u0631 \u0636\u062f\u062a\u0628\u0644\u06cc\u063a\")}</h3>",
+  "            <span class=\"chip green\">${L(\"Auto-injected in Clash / Sing-box / Fragment\", \"\u0627\u0639\u0645\u0627\u0644 \u062e\u0648\u062f\u06a9\u0627\u0631 \u062f\u0631 Clash / Sing-box / Fragment\")}</span>",
+  "          </div>",
+  "          <div class=\"card-body stack\" style=\"gap:10px\">",
+  "            ${[",
+  "              [\"rtIran\", rt.bypassIran !== false, L(\"Bypass Iran IPs & .ir Domains\", \"\u062f\u0648\u0631 \u0632\u062f\u0646 \u0633\u0627\u06cc\u062a\u200c\u0647\u0627 \u0648 \u0628\u0627\u0646\u06a9\u200c\u0647\u0627\u06cc \u0627\u06cc\u0631\u0627\u0646 (.ir)\"), L(\"Iranian sites connect directly without VPN lag.\", \"\u0633\u0627\u06cc\u062a\u200c\u0647\u0627\u06cc \u0627\u06cc\u0631\u0627\u0646\u06cc \u0645\u0633\u062a\u0642\u06cc\u0645 \u0648 \u0628\u062f\u0648\u0646 \u0627\u0641\u062a \u0633\u0631\u0639\u062a \u0628\u0627\u0632 \u0645\u06cc\u200c\u0634\u0648\u0646\u062f.\")],",
+  "              [\"rtLan\", rt.bypassLan !== false, L(\"Bypass LAN & Private Networks\", \"\u062f\u0648\u0631 \u0632\u062f\u0646 \u0634\u0628\u06a9\u0647 \u0645\u062d\u0644\u06cc \u0648 \u0645\u0648\u062f\u0645 (LAN)\"), L(\"Keep router and local devices reachable.\", \"\u062f\u0633\u062a\u0631\u0633\u06cc \u0628\u0647 \u0645\u0648\u062f\u0645 \u0648 \u062f\u0633\u062a\u06af\u0627\u0647\u200c\u0647\u0627\u06cc \u062f\u0627\u062e\u0644\u06cc \u062d\u0641\u0638 \u0645\u06cc\u200c\u0634\u0648\u062f.\")],",
+  "              [\"rtQuic\", rt.blockQuic !== false, L(\"Block QUIC (UDP 443)\", \"\u0645\u0633\u062f\u0648\u062f\u0633\u0627\u0632\u06cc QUIC (\u0627\u0641\u0632\u0627\u06cc\u0634 \u067e\u0627\u06cc\u062f\u0627\u0631\u06cc \u06cc\u0648\u062a\u06cc\u0648\u0628 \u0648 \u0627\u06cc\u0646\u0633\u062a\u0627)\"), L(\"Forces reliable TCP/TLS on Iranian ISPs.\", \"\u0645\u0627\u0646\u0639 \u0642\u0637\u0639\u06cc \u0648\u06cc\u062f\u06cc\u0648 \u0648 \u0627\u0633\u062a\u0648\u0631\u06cc \u0631\u0648\u06cc \u0627\u06cc\u0646\u062a\u0631\u0646\u062a \u0627\u06cc\u0631\u0627\u0646 \u0645\u06cc\u200c\u0634\u0648\u062f.\")],",
+  "              [\"rtAds\", rt.blockAds !== false, L(\"Block Ads & Trackers\", \"\u0645\u0633\u062f\u0648\u062f\u0633\u0627\u0632\u06cc \u062a\u0628\u0644\u06cc\u063a\u0627\u062a \u0648 \u0631\u062f\u06cc\u0627\u0628\u200c\u0647\u0627\"), L(\"Blocks ad networks across apps and browsers.\", \"\u062a\u0628\u0644\u06cc\u063a\u0627\u062a \u0622\u0632\u0627\u0631\u062f\u0647\u0646\u062f\u0647 \u062f\u0627\u062e\u0644 \u0627\u067e\u200c\u0647\u0627 \u0648 \u0633\u0627\u06cc\u062a\u200c\u0647\u0627 \u0631\u0627 \u062d\u0630\u0641 \u0645\u06cc\u200c\u06a9\u0646\u062f.\")],",
+  "              [\"rtMalware\", rt.blockMalware !== false, L(\"Block Malware & Phishing\", \"\u0633\u067e\u0631 \u0636\u062f \u0628\u062f\u0627\u0641\u0632\u0627\u0631 \u0648 \u0641\u06cc\u0634\u06cc\u0646\u06af\"), L(\"Drops known malicious and scam domains.\", \"\u062f\u0627\u0645\u0646\u0647\u200c\u0647\u0627\u06cc \u0622\u0644\u0648\u062f\u0647 \u0648 \u0641\u06cc\u0634\u06cc\u0646\u06af \u0631\u0627 \u0645\u0633\u062f\u0648\u062f \u0645\u06cc\u200c\u06a9\u0646\u062f.\")],",
+  "              [\"rtPorn\", !!rt.blockPorn, L(\"Family Filter (Block Adult)\", \"\u0641\u06cc\u0644\u062a\u0631 \u062e\u0627\u0646\u0648\u0627\u062f\u0647 (\u0645\u0633\u062f\u0648\u062f\u0633\u0627\u0632\u06cc \u0645\u062d\u062a\u0648\u0627\u06cc \u063a\u06cc\u0631\u0627\u062e\u0644\u0627\u0642\u06cc)\"), L(\"Blocks adult content domains.\", \"\u0645\u0633\u062f\u0648\u062f\u0633\u0627\u0632\u06cc \u0633\u0627\u06cc\u062a\u200c\u0647\u0627\u06cc \u0646\u0627\u0645\u0646\u0627\u0633\u0628.\")]",
+  "            ].map(([swId, isOn, title, desc]) => `",
+  "              <div class=\"row between\" style=\"padding:10px 12px;border:1px solid var(--border);border-radius:9px;background:var(--elevated)\">",
+  "                <div><div style=\"font-weight:600;font-size:13px\">${title}</div><div class=\"tiny muted\">${desc}</div></div>",
+  "                <span class=\"switch ${isOn ? \"on\" : \"\"}\" id=\"${swId}\" data-act=\"toggle-switch\"></span>",
+  "              </div>",
+  "            `).join(\"\")}",
+  "          </div>",
   "        </div>",
-  "        <div class=\"field\">",
-  "          <label class=\"label\">${L(\"Proxy Type\", \"\u0646\u0648\u0639 \u067e\u0631\u0648\u06a9\u0633\u06cc\")}</label>",
-  "          <select class=\"select\" id=\"pxType\">",
-  "            <option value=\"proxyip\">Cloudflare ProxyIP (IP:Port / Domain:443)</option>",
-  "            <option value=\"socks5\">SOCKS5 Proxy (user:pass@ip:port)</option>",
-  "          </select>",
+  "",
+  "        <div class=\"stack\">",
+  "          <div class=\"card\">",
+  "            <div class=\"card-head\">",
+  "              <h3>${L(\"Chain Proxy (Fixed Static IP)\", \"\u067e\u0631\u0648\u06a9\u0633\u06cc \u0632\u0646\u062c\u06cc\u0631\u0647\u200c\u0627\u06cc (\u062a\u062b\u0628\u06cc\u062a \u0622\u06cc\u200c\u067e\u06cc \u062b\u0627\u0628\u062a)\")}</h3>",
+  "              <span class=\"switch ${ch.enabled ? \"on\" : \"\"}\" id=\"chEnabled\" data-act=\"toggle-switch\"></span>",
+  "            </div>",
+  "            <div class=\"card-body stack\">",
+  "              <div class=\"alert\">${icon(\"info\")}<span>${L(",
+  "                \"Chains your Cloudflare tunnel into a second proxy (VLESS, Trojan, or SOCKS5) to lock a 100% static exit IP for trading, banking, and AI tools.\",",
+  "                \"\u062a\u0627\u0646\u0644 \u06a9\u0644\u0648\u062f\u0641\u0644\u0631 \u0634\u0645\u0627 \u0631\u0627 \u0628\u0647 \u06cc\u06a9 \u067e\u0631\u0648\u06a9\u0633\u06cc \u062f\u0648\u0645 (VLESS\u060c Trojan \u06cc\u0627 SOCKS5) \u0648\u0635\u0644 \u0645\u06cc\u200c\u06a9\u0646\u062f \u062a\u0627 \u0622\u06cc\u200c\u067e\u06cc \u062e\u0631\u0648\u062c\u06cc \u06a9\u0627\u0631\u0628\u0631 \u0628\u0631\u0627\u06cc \u062a\u0631\u06cc\u062f\u060c \u067e\u06cc\u200c\u067e\u0627\u0644 \u0648 \u0647\u0648\u0634 \u0645\u0635\u0646\u0648\u0639\u06cc \u06a9\u0627\u0645\u0644\u0627\u064b \u062b\u0627\u0628\u062a \u0628\u0645\u0627\u0646\u062f.\"",
+  "              )}</span></div>",
+  "              <div class=\"field\"><label class=\"label\">${L(\"Chain Display Name\", \"\u0646\u0627\u0645 \u06a9\u0627\u0646\u0641\u06cc\u06af \u0632\u0646\u062c\u06cc\u0631\u0647\u200c\u0627\u06cc\")}</label><input class=\"input\" id=\"chName\" value=\"${esc(ch.name || \"Static Chain IP\")}\" placeholder=\"Germany Static IP\"></div>",
+  "              <div class=\"field\"><label class=\"label\">${L(\"Upstream Proxy URI\", \"\u0644\u06cc\u0646\u06a9 \u067e\u0631\u0648\u06a9\u0633\u06cc \u062f\u0648\u0645 (vless://, trojan://, socks5://)\")}</label><input class=\"input mono\" id=\"chUri\" value=\"${esc(ch.uri || \"\")}\" placeholder=\"socks5://user:pass@1.2.3.4:1080  or  vless://...\"></div>",
+  "            </div>",
+  "          </div>",
+  "",
+  "          <div class=\"card\">",
+  "            <div class=\"card-head\"><h3>${L(\"Remote DNS & Custom Rules\", \"DNS \u0627\u0645\u0646 \u0648 \u0644\u06cc\u0633\u062a \u062f\u0627\u0645\u0646\u0647\u200c\u0647\u0627\u06cc \u0627\u062e\u062a\u0635\u0627\u0635\u06cc\")}</h3></div>",
+  "            <div class=\"card-body stack\">",
+  "              <div class=\"field\">",
+  "                <label class=\"label\">${L(\"Remote DoH DNS Server\", \"\u0633\u0631\u0648\u0631 DNS \u0627\u0645\u0646 (DoH)\")}</label>",
+  "                <select class=\"select\" id=\"rtDnsPreset\">",
+  "                  ${dnsPresets.map(([u, lb]) => `<option value=\"${esc(u)}\" ${(rt.remoteDns || dnsPresets[0][0]) === u ? \"selected\" : \"\"}>${esc(lb)}</option>`).join(\"\")}",
+  "                </select>",
+  "              </div>",
+  "              <div class=\"form-row\">",
+  "                <div class=\"field\"><label class=\"label\">${L(\"Force Direct Domains\", \"\u062f\u0627\u0645\u0646\u0647\u200c\u0647\u0627\u06cc \u0645\u0633\u062a\u0642\u06cc\u0645 (Direct)\")}</label><textarea class=\"textarea mono\" id=\"rtDirect\" style=\"min-height:68px\" placeholder=\"digikala.com&#10;snapp.ir\">${esc(rt.customDirect || \"\")}</textarea></div>",
+  "                <div class=\"field\"><label class=\"label\">${L(\"Force Proxy Domains\", \"\u062f\u0627\u0645\u0646\u0647\u200c\u0647\u0627\u06cc \u062d\u062a\u0645\u0627\u064b \u0628\u0627 \u0641\u06cc\u0644\u062a\u0631\u0634\u06a9\u0646\")}</label><textarea class=\"textarea mono\" id=\"rtProxy\" style=\"min-height:68px\" placeholder=\"chatgpt.com&#10;gemini.google.com\">${esc(rt.customProxy || \"\")}</textarea></div>",
+  "              </div>",
+  "              <div class=\"field\"><label class=\"label\">${L(\"Force Block Domains\", \"\u062f\u0627\u0645\u0646\u0647\u200c\u0647\u0627\u06cc \u0645\u0633\u062f\u0648\u062f (Block)\")}</label><input class=\"input mono\" id=\"rtBlock\" value=\"${esc(rt.customBlock || \"\")}\" placeholder=\"ads.example.com, tracker.net\"></div>",
+  "            </div>",
+  "          </div>",
   "        </div>",
   "      </div>",
-  "      <div class=\"field\">",
-  "        <label class=\"label\">${L(\"Display Name\", \"\u0646\u0627\u0645 \u0646\u0645\u0627\u06cc\u0634\u06cc \u062f\u0631 \u06a9\u0627\u0646\u0641\u06cc\u06af\")}</label>",
-  "        <input class=\"input\" id=\"pxName\" placeholder=\"Germany VIP #1\">",
-  "      </div>",
-  "      <div class=\"field\">",
-  "        <label class=\"label\">${L(\"Proxy Address\", \"\u0622\u062f\u0631\u0633 \u067e\u0631\u0648\u06a9\u0633\u06cc\")}</label>",
-  "        <input class=\"input mono\" id=\"pxAddress\" placeholder=\"1.2.3.4:443  or  user:pass@1.2.3.4:1080\">",
-  "        <span class=\"hint\">${L(\"After adding, you can assign this location to any user while creating or editing them.\", \"\u0628\u0639\u062f \u0627\u0632 \u0627\u0641\u0632\u0648\u062f\u0646\u060c \u0645\u0648\u0642\u0639 \u0633\u0627\u062e\u062a \u06cc\u0627 \u0648\u06cc\u0631\u0627\u06cc\u0634 \u0647\u0631 \u06a9\u0627\u0631\u0628\u0631 \u0645\u06cc\u200c\u062a\u0648\u0627\u0646\u06cc\u062f \u0627\u06cc\u0646 \u0644\u0648\u06a9\u06cc\u0634\u0646 \u0631\u0627 \u0627\u0646\u062a\u062e\u0627\u0628 \u06a9\u0646\u06cc\u062f.\")}</span>",
+  "      <div class=\"save-bar\"><button class=\"btn btn-primary\" data-act=\"save-routing\">${icon(\"check\", 14)} ${L(\"Save Routing & Chain Proxy\", \"\u0630\u062e\u06cc\u0631\u0647 \u0642\u0648\u0627\u0646\u06cc\u0646 \u0645\u0633\u06cc\u0631\u06cc\u0627\u0628\u06cc \u0648 \u0632\u0646\u062c\u06cc\u0631\u0647\")}</button></div>",
+  "    </div>`;",
+  "  }",
+  "",
+  "  async function loadWarp() {",
+  "    const [sResp, exp] = await Promise.all([api(\"/api/settings\"), api(\"/api/warp/export\")]);",
+  "    state.settings = { ...state.settings, ...(sResp.settings || {}) };",
+  "    return { settings: state.settings, exp };",
+  "  }",
+  "",
+  "  function warpPage(data) {",
+  "    const w = (data.settings && data.settings.warp) || {};",
+  "    const exp = data.exp || {};",
+  "    const warpEndpoints = [",
+  "      \"162.159.192.1:2408\", \"162.159.193.5:854\", \"162.159.195.12:908\",",
+  "      \"188.114.96.1:854\", \"188.114.97.7:908\", \"188.114.98.19:2408\",",
+  "      \"188.114.99.22:894\", \"162.159.192.76:4500\"",
+  "    ];",
+  "    return `<div class=\"stack\">",
+  "      <div class=\"two-col\">",
+  "        <div class=\"card\">",
+  "          <div class=\"card-head\">",
+  "            <h3>${L(\"WARP & AmneziaWG Pro Engine\", \"\u0645\u0648\u062a\u0648\u0631 \u0648\u0627\u0631\u067e \u067e\u0631\u0648 \u0648 AmneziaWG \u0636\u062f \u0641\u06cc\u0644\u062a\u0631\")}</h3>",
+  "            <span class=\"chip blue\">WireGuard + Noise</span>",
+  "          </div>",
+  "          <div class=\"card-body form-grid\">",
+  "            <div class=\"form-row\">",
+  "              <div class=\"field\"><label class=\"label\">${L(\"WARP Endpoint (IP:Port)\", \"\u0627\u0646\u062f\u067e\u0648\u06cc\u0646\u062a \u062a\u0645\u06cc\u0632 \u0648\u0627\u0631\u067e\")}</label><input class=\"input mono\" id=\"wEndpoint\" value=\"${esc(w.endpoint || \"162.159.192.1:2408\")}\"></div>",
+  "              <div class=\"field\"><label class=\"label\">${L(\"MTU Size\", \"\u0633\u0627\u06cc\u0632 MTU\")}</label><input class=\"input mono\" id=\"wMtu\" value=\"${Number(w.mtu) || 1280}\" inputmode=\"numeric\"></div>",
+  "            </div>",
+  "            <div class=\"field\">",
+  "              <label class=\"label tiny muted\">${L(\"Quick Clean WARP Endpoints (Click to select):\", \"\u0627\u0646\u062f\u067e\u0648\u06cc\u0646\u062a\u200c\u0647\u0627\u06cc \u0622\u0645\u0627\u062f\u0647 \u0648\u0627\u0631\u067e (\u06a9\u0644\u06cc\u06a9 \u06a9\u0646\u06cc\u062f):\")}</label>",
+  "              <div class=\"row\" style=\"gap:6px;flex-wrap:wrap\">",
+  "                ${warpEndpoints.map((ep) => `<button type=\"button\" class=\"btn btn-sm mono\" data-act=\"pick-warp-ep\" data-ep=\"${esc(ep)}\">${esc(ep)}</button>`).join(\"\")}",
+  "              </div>",
+  "            </div>",
+  "            <div class=\"field\"><label class=\"label\">${L(\"WireGuard Private Key\", \"\u06a9\u0644\u06cc\u062f \u062e\u0635\u0648\u0635\u06cc (Private Key)\")}</label><input class=\"input mono\" id=\"wPriv\" value=\"${esc(w.privateKey || \"\")}\" placeholder=\"Paste WARP PrivateKey...\"></div>",
+  "            <div class=\"form-row\">",
+  "              <div class=\"field\"><label class=\"label\">${L(\"Public Key\", \"\u06a9\u0644\u06cc\u062f \u0639\u0645\u0648\u0645\u06cc \u06a9\u0644\u0648\u062f\u0641\u0644\u0631\")}</label><input class=\"input mono\" id=\"wPub\" value=\"${esc(w.publicKey || \"bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=\")}\"></div>",
+  "              <div class=\"field\"><label class=\"label\">${L(\"Reserved Bytes\", \"\u0645\u0642\u062f\u0627\u0631 Reserved\")}</label><input class=\"input mono\" id=\"wRes\" value=\"${esc(w.reserved || \"0,0,0\")}\"></div>",
+  "            </div>",
+  "            <div class=\"form-row\">",
+  "              <div class=\"field\"><label class=\"label\">IPv4</label><input class=\"input mono\" id=\"wV4\" value=\"${esc(w.addressV4 || \"172.16.0.2/32\")}\"></div>",
+  "              <div class=\"field\"><label class=\"label\">IPv6</label><input class=\"input mono\" id=\"wV6\" value=\"${esc(w.addressV6 || \"2606:4700:110:8a36:df92:102a:9602:fa18/128\")}\"></div>",
+  "            </div>",
+  "            <div class=\"form-row\">",
+  "              <div class=\"field\"><label class=\"label\">Noise Count (Hiddify/Mahsa)</label><input class=\"input mono\" id=\"wNC\" value=\"${esc(w.noiseCount || \"10-20\")}\"></div>",
+  "              <div class=\"field\"><label class=\"label\">Noise Size / Delay</label><div class=\"row\" style=\"gap:6px\"><input class=\"input mono\" id=\"wNS\" value=\"${esc(w.noiseSize || \"50-100\")}\"><input class=\"input mono\" id=\"wND\" value=\"${esc(w.noiseDelay || \"10-30\")}\"></div></div>",
+  "            </div>",
+  "            <div class=\"form-row\">",
+  "              <div class=\"field\"><label class=\"label\">AmneziaWG Jc</label><input class=\"input mono\" id=\"wJc\" value=\"${Number(w.amneziaJc) || 4}\"></div>",
+  "              <div class=\"field\"><label class=\"label\">Jmin / Jmax</label><div class=\"row\" style=\"gap:6px\"><input class=\"input mono\" id=\"wJmin\" value=\"${Number(w.amneziaJmin) || 40}\"><input class=\"input mono\" id=\"wJmax\" value=\"${Number(w.amneziaJmax) || 70}\"></div></div>",
+  "            </div>",
+  "            <div class=\"save-bar\"><button class=\"btn btn-primary\" data-act=\"save-warp\">${icon(\"check\", 14)} ${L(\"Save WARP Profile\", \"\u0630\u062e\u06cc\u0631\u0647 \u062a\u0646\u0638\u06cc\u0645\u0627\u062a \u0648\u0627\u0631\u067e\")}</button></div>",
+  "          </div>",
+  "        </div>",
+  "",
+  "        <div class=\"card\">",
+  "          <div class=\"card-head\"><h3>${L(\"Ready-to-Import WARP Exports\", \"\u062e\u0631\u0648\u062c\u06cc \u0622\u0645\u0627\u062f\u0647 \u0627\u06cc\u0645\u067e\u0648\u0631\u062a \u0648\u0627\u0631\u067e \u0648 AmneziaWG\")}</h3></div>",
+  "          <div class=\"card-body stack\">",
+  "            <div class=\"field\">",
+  "              <label class=\"label\">${L(\"WireGuard / Hiddify / v2rayNG URI\", \"\u0644\u06cc\u0646\u06a9 \u0645\u0633\u062a\u0642\u06cc\u0645 WireGuard / Hiddify\")}</label>",
+  "              <div class=\"row\" style=\"gap:8px\">",
+  "                <input class=\"input mono\" readonly value=\"${esc(exp.uri || \"\")}\">",
+  "                <button class=\"btn btn-primary\" data-copy=\"${esc(exp.uri || \"\")}\">${icon(\"copy\", 14)}</button>",
+  "              </div>",
+  "            </div>",
+  "            <div class=\"field\">",
+  "              <label class=\"label\">${L(\"AmneziaWG .conf Profile\", \"\u067e\u0631\u0648\u0641\u0627\u06cc\u0644 \u0622\u0645\u0627\u062f\u0647 AmneziaWG (.conf)\")}</label>",
+  "              <textarea class=\"textarea mono\" readonly style=\"min-height:245px;font-size:12px\">${esc(exp.amneziaConf || \"\")}</textarea>",
+  "            </div>",
+  "            <div class=\"row\" style=\"gap:8px;flex-wrap:wrap\">",
+  "              <button class=\"btn\" data-copy=\"${esc(exp.amneziaConf || \"\")}\">${icon(\"copy\", 14)} ${L(\"Copy .conf\", \"\u06a9\u067e\u06cc \u0641\u0627\u06cc\u0644 conf\")}</button>",
+  "              <button class=\"btn btn-primary\" data-act=\"download-warp-conf\">${icon(\"download\", 14)} ${L(\"Download .conf\", \"\u062f\u0627\u0646\u0644\u0648\u062f \u0641\u0627\u06cc\u0644 AmneziaWG\")}</button>",
+  "            </div>",
+  "            <div class=\"tiny muted\">${L(\"Also exposed automatically for every user at /sub/<token>/warp\", \"\u0627\u06cc\u0646 \u062e\u0631\u0648\u062c\u06cc \u0628\u0631\u0627\u06cc \u0647\u0631 \u06a9\u0627\u0631\u0628\u0631 \u0631\u0648\u06cc \u0645\u0633\u06cc\u0631 /sub/<token>/warp \u0647\u0645 \u062f\u0631 \u062f\u0633\u062a\u0631\u0633 \u0627\u0633\u062a.\")}</div>",
+  "          </div>",
+  "        </div>",
   "      </div>",
   "    </div>`;",
-  "    const d = dialog({",
-  "      title: `${icon(\"compass\", 15)} ${L(\"Add Proxy Location\", \"\u0627\u0641\u0632\u0648\u062f\u0646 \u067e\u0631\u0648\u06a9\u0633\u06cc \u0648 \u0644\u0648\u06a9\u06cc\u0634\u0646 \u062c\u062f\u06cc\u062f\")}`,",
-  "      body,",
-  "      footer: `<button class=\"btn\" data-close>${L(\"Cancel\", \"\u0627\u0646\u0635\u0631\u0627\u0641\")}</button><button class=\"btn btn-primary\" id=\"saveProxyBtn\">${L(\"Save Proxy\", \"\u0630\u062e\u06cc\u0631\u0647 \u067e\u0631\u0648\u06a9\u0633\u06cc\")}</button>`",
-  "    });",
-  "    d.root.querySelector(\"#saveProxyBtn\").addEventListener(\"click\", async () => {",
-  "      const [country, flag, defName] = d.root.querySelector(\"#pxCountry\").value.split(\"|\");",
-  "      const name = d.root.querySelector(\"#pxName\").value.trim() || defName;",
-  "      const address = d.root.querySelector(\"#pxAddress\").value.trim();",
-  "      const type = d.root.querySelector(\"#pxType\").value;",
-  "      if (!address) return toast(L(\"Proxy address is required\", \"\u0622\u062f\u0631\u0633 \u067e\u0631\u0648\u06a9\u0633\u06cc \u0627\u0644\u0632\u0627\u0645\u06cc \u0627\u0633\u062a\"), \"error\");",
-  "      try {",
-  "        await api(\"/api/proxies\", { method: \"POST\", body: JSON.stringify({ name, flag, country, address, type }) });",
-  "        d.close();",
-  "        toast(L(\"Proxy location added!\", \"\u067e\u0631\u0648\u06a9\u0633\u06cc \u062c\u062f\u06cc\u062f \u0627\u0636\u0627\u0641\u0647 \u0634\u062f!\"));",
-  "        render();",
-  "      } catch (e) {",
-  "        toast(e.message, \"error\");",
-  "      }",
-  "    });",
+  "  }",
+  "",
+  "  async function loadTools() {",
+  "    const [edge, usersResp] = await Promise.all([api(\"/api/tools/edge-info\"), api(\"/api/users?page=1&limit=50\")]);",
+  "    return { edge, users: usersResp.users || [] };",
+  "  }",
+  "",
+  "  function toolsPage(data) {",
+  "    const e = data.edge || {};",
+  "    const users = data.users || [];",
+  "    return `<div class=\"stack\">",
+  "      <div class=\"three-col\">",
+  "        ${statCard({ label: L(\"Your Live IP & Geo\", \"\u0622\u06cc\u200c\u067e\u06cc \u0632\u0646\u062f\u0647 \u0648 \u06a9\u0634\u0648\u0631 \u0634\u0645\u0627\"), iconName: \"globe\", value: esc(e.country || \"N/A\"), foot: `<span class=\"mono tiny muted\">${esc(e.ip || \"\")} \u00b7 ${esc(e.city || \"\")}</span>` })}",
+  "        ${statCard({ label: L(\"Cloudflare Edge Node\", \"\u062f\u06cc\u062a\u0627\u0633\u0646\u062a\u0631 \u0641\u0639\u0627\u0644 \u06a9\u0644\u0648\u062f\u0641\u0644\u0631\"), iconName: \"server\", value: esc(e.colo || \"EDGE\"), foot: `<span class=\"chip blue\">${esc(e.tls || \"TLSv1.3\")} \u00b7 ${esc(e.http || \"HTTP/2\")}</span>` })}",
+  "        ${statCard({ label: L(\"KV Database Health\", \"\u0648\u0636\u0639\u06cc\u062a \u062f\u06cc\u062a\u0627\u0628\u06cc\u0633 KV\"), iconName: \"shieldCheck\", value: e.kvBound ? L(\"Connected\", \"\u0645\u062a\u0635\u0644\") : L(\"Memory Only!\", \"\u0642\u0637\u0639!\"), foot: `<span class=\"chip ${e.kvBound ? \"green\" : \"red\"}\">v${esc(e.version || \"5.0.0-ultra\")}</span>` })}",
+  "      </div>",
+  "",
+  "      <div class=\"two-col\">",
+  "        <div class=\"card\">",
+  "          <div class=\"card-head\">",
+  "            <h3>${L(\"Live Subscription Inspector\", \"\u0634\u0628\u06cc\u0647\u200c\u0633\u0627\u0632 \u0648 \u0628\u0631\u0631\u0633\u06cc \u0632\u0646\u062f\u0647 \u0644\u06cc\u0646\u06a9 \u0627\u0634\u062a\u0631\u0627\u06a9\")}</h3>",
+  "            <span class=\"chip blue\">Preview</span>",
+  "          </div>",
+  "          <div class=\"card-body stack\">",
+  "            <div class=\"form-row\">",
+  "              <div class=\"field\">",
+  "                <label class=\"label\">${L(\"Select User\", \"\u0627\u0646\u062a\u062e\u0627\u0628 \u06a9\u0627\u0631\u0628\u0631\")}</label>",
+  "                <select class=\"select\" id=\"simUser\">",
+  "                  ${users.map((u) => `<option value=\"${esc(u.subToken)}\">${esc(u.username)} (${u.status})</option>`).join(\"\") || `<option value=\"\">${L(\"Create a user first\", \"\u0627\u0628\u062a\u062f\u0627 \u06a9\u0627\u0631\u0628\u0631 \u0628\u0633\u0627\u0632\u06cc\u062f\")}</option>`}",
+  "                </select>",
+  "              </div>",
+  "              <div class=\"field\">",
+  "                <label class=\"label\">${L(\"Format\", \"\u0641\u0631\u0645\u062a \u062e\u0631\u0648\u062c\u06cc\")}</label>",
+  "                <select class=\"select\" id=\"simFmt\">",
+  "                  <option value=\"v2ray\">V2Ray / Xray Links</option>",
+  "                  <option value=\"clash\">Clash Meta YAML</option>",
+  "                  <option value=\"singbox\">Sing-box JSON</option>",
+  "                  <option value=\"fragment\">Anti-DPI Fragment JSON</option>",
+  "                  <option value=\"warp\">WARP / AmneziaWG Conf</option>",
+  "                </select>",
+  "              </div>",
+  "            </div>",
+  "            <div class=\"row\" style=\"gap:8px\">",
+  "              <button class=\"btn btn-primary\" data-act=\"run-sub-sim\">${icon(\"terminal\", 14)} ${L(\"Inspect Output\", \"\u0628\u0631\u0631\u0633\u06cc \u062e\u0631\u0648\u062c\u06cc \u0632\u0646\u062f\u0647\")}</button>",
+  "              <button class=\"btn\" data-act=\"copy-sim-out\">${icon(\"copy\", 14)} ${L(\"Copy Output\", \"\u06a9\u067e\u06cc \u062e\u0631\u0648\u062c\u06cc\")}</button>",
+  "            </div>",
+  "            <textarea class=\"textarea mono\" id=\"simOutput\" readonly style=\"min-height:210px;font-size:11.5px\" placeholder=\"${L(\"Click Inspect Output to preview the exact config clients receive...\", \"\u0628\u0631\u0627\u06cc \u062f\u06cc\u062f\u0646 \u062e\u0631\u0648\u062c\u06cc \u062f\u0642\u06cc\u0642 \u06a9\u0627\u0646\u0641\u06cc\u06af \u06a9\u0627\u0631\u0628\u0631\u0627\u0646 \u0631\u0648\u06cc \u0628\u0631\u0631\u0633\u06cc \u062e\u0631\u0648\u062c\u06cc \u0628\u0632\u0646\u06cc\u062f...\")}\"></textarea>",
+  "          </div>",
+  "        </div>",
+  "",
+  "        <div class=\"stack\">",
+  "          <div class=\"card\">",
+  "            <div class=\"card-head\"><h3>${L(\"Edge Runtime Diagnostics\", \"\u0645\u0634\u062e\u0635\u0627\u062a \u06a9\u0627\u0645\u0644 \u0634\u0628\u06a9\u0647 \u0648 \u0633\u0631\u0648\u0631\")}</h3></div>",
+  "            <div class=\"card-body\">",
+  "              <div class=\"kv\">",
+  "                <span class=\"k\">${L(\"Hostname\", \"\u062f\u0627\u0645\u0646\u0647 \u0641\u0639\u0627\u0644\")}</span><span class=\"v mono\">${esc(e.hostname || \"\")}</span>",
+  "                <span class=\"k\">${L(\"ISP / ASN\", \"\u0627\u067e\u0631\u0627\u062a\u0648\u0631 / ASN\")}</span><span class=\"v\">${esc(e.asOrg || \"\")} (AS${e.asn || 0})</span>",
+  "                <span class=\"k\">${L(\"Clean IPs Active\", \"\u0622\u06cc\u200c\u067e\u06cc\u200c\u0647\u0627\u06cc \u062a\u0645\u06cc\u0632\")}</span><span class=\"v\">${e.cleanIpsCount || 0}</span>",
+  "                <span class=\"k\">${L(\"Proxy Locations\", \"\u0644\u0648\u06a9\u06cc\u0634\u0646\u200c\u0647\u0627\u06cc \u067e\u0631\u0648\u06a9\u0633\u06cc\")}</span><span class=\"v\">${e.proxiesCount || 0}</span>",
+  "                <span class=\"k\">${L(\"Total Users\", \"\u062a\u0639\u062f\u0627\u062f \u06a9\u0627\u0631\u0628\u0631\u0627\u0646\")}</span><span class=\"v\">${e.usersTotal || 0}</span>",
+  "              </div>",
+  "            </div>",
+  "          </div>",
+  "",
+  "          <div class=\"card\">",
+  "            <div class=\"card-head\"><h3>${L(\"1-Click Account Maintenance\", \"\u067e\u0627\u06a9\u0633\u0627\u0632\u06cc \u0647\u0648\u0634\u0645\u0646\u062f \u062d\u0633\u0627\u0628\u200c\u0647\u0627\u06cc \u063a\u06cc\u0631\u0641\u0639\u0627\u0644\")}</h3></div>",
+  "            <div class=\"card-body stack\">",
+  "              <div class=\"tiny muted\">${L(\"Quickly remove expired or over-quota accounts to keep your KV database fast and tidy.\", \"\u062d\u0630\u0641 \u06cc\u06a9\u200c\u06a9\u0644\u06cc\u06a9 \u06a9\u0627\u0631\u0628\u0631\u0627\u0646 \u0645\u0646\u0642\u0636\u06cc \u06cc\u0627 \u062a\u0645\u0627\u0645\u200c\u062d\u062c\u0645 \u0628\u0631\u0627\u06cc \u0633\u0628\u06a9 \u0646\u06af\u0647 \u062f\u0627\u0634\u062a\u0646 \u062f\u06cc\u062a\u0627\u0628\u06cc\u0633.\")}</div>",
+  "              <div class=\"row\" style=\"gap:8px;flex-wrap:wrap\">",
+  "                <button class=\"btn\" data-act=\"cleanup-users\" data-mode=\"expired\">${icon(\"trash\", 13)} ${L(\"Purge Expired\", \"\u062d\u0630\u0641 \u0645\u0646\u0642\u0636\u06cc\u200c\u0647\u0627\")}</button>",
+  "                <button class=\"btn\" data-act=\"cleanup-users\" data-mode=\"limited\">${icon(\"trash\", 13)} ${L(\"Purge Limited\", \"\u062d\u0630\u0641 \u062a\u0645\u0627\u0645\u200c\u062d\u062c\u0645\u200c\u0647\u0627\")}</button>",
+  "                <button class=\"btn btn-danger\" data-act=\"cleanup-users\" data-mode=\"inactive\">${icon(\"trash\", 13)} ${L(\"Purge All Inactive\", \"\u062d\u0630\u0641 \u0647\u0645\u0647 \u063a\u06cc\u0631\u0641\u0639\u0627\u0644\u200c\u0647\u0627\")}</button>",
+  "              </div>",
+  "            </div>",
+  "          </div>",
+  "        </div>",
+  "      </div>",
+  "    </div>`;",
+  "  }",
+  "",
+  "  async function downloadVipCard(userId) {",
+  "    try {",
+  "      const [uResp, lResp] = await Promise.all([api(`/api/users/${userId}`), api(`/api/users/${userId}/links`)]);",
+  "      const u = uResp.user;",
+  "      const qrSvg = makeQrSvg(lResp.subUrl, 190);",
+  "      const qrInner = qrSvg.replace(/^<svg[^>]*>/, \"\").replace(/<\\/svg>$/, \"\");",
+  "      const limitStr = u.dataLimit ? formatBytes(u.dataLimit) : \"Unlimited\";",
+  "      const expStr = u.expire ? fmtDate(u.expire) : \"Never\";",
+  "      const panelTitle = state.settings.panelName || \"PasarGuard Edge\";",
+  "      const chan = state.settings.channelHandle || \"@tuunnel_net\";",
+  "      const cardSvg = `<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 680 340\" width=\"680\" height=\"340\">",
+  "        <defs>",
+  "          <linearGradient id=\"cbg\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#050816\"/><stop offset=\"100%\" stop-color=\"#111827\"/></linearGradient>",
+  "          <linearGradient id=\"cgold\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"0\"><stop offset=\"0%\" stop-color=\"#fbbf24\"/><stop offset=\"50%\" stop-color=\"#38bdf8\"/><stop offset=\"100%\" stop-color=\"#a855f7\"/></linearGradient>",
+  "        </defs>",
+  "        <rect width=\"680\" height=\"340\" rx=\"22\" fill=\"url(#cbg)\"/>",
+  "        <rect x=\"2\" y=\"2\" width=\"676\" height=\"336\" rx=\"20\" fill=\"none\" stroke=\"url(#cgold)\" stroke-width=\"2.5\"/>",
+  "        <text x=\"36\" y=\"54\" fill=\"#fbbf24\" font-family=\"Segoe UI,Arial,sans-serif\" font-size=\"13\" font-weight=\"700\" letter-spacing=\"2\">VIP SUBSCRIPTION PASS</text>",
+  "        <text x=\"36\" y=\"96\" fill=\"#ffffff\" font-family=\"Segoe UI,Arial,sans-serif\" font-size=\"30\" font-weight=\"800\">${esc(panelTitle)}</text>",
+  "        <text x=\"36\" y=\"138\" fill=\"#94a3b8\" font-family=\"Segoe UI,Arial,sans-serif\" font-size=\"14\">USERNAME</text>",
+  "        <text x=\"36\" y=\"164\" fill=\"#38bdf8\" font-family=\"Consolas,monospace\" font-size=\"22\" font-weight=\"700\">${esc(u.username)}</text>",
+  "        <text x=\"36\" y=\"210\" fill=\"#94a3b8\" font-family=\"Segoe UI,Arial,sans-serif\" font-size=\"13\">DATA QUOTA</text>",
+  "        <text x=\"36\" y=\"234\" fill=\"#f8fafc\" font-family=\"Segoe UI,Arial,sans-serif\" font-size=\"18\" font-weight=\"700\">${esc(limitStr)}</text>",
+  "        <text x=\"210\" y=\"210\" fill=\"#94a3b8\" font-family=\"Segoe UI,Arial,sans-serif\" font-size=\"13\">EXPIRES</text>",
+  "        <text x=\"210\" y=\"234\" fill=\"#4ade80\" font-family=\"Segoe UI,Arial,sans-serif\" font-size=\"17\" font-weight=\"700\">${esc(expStr)}</text>",
+  "        <text x=\"36\" y=\"294\" fill=\"#64748b\" font-family=\"Consolas,monospace\" font-size=\"13\">Telegram: ${esc(chan)}  \u2022  Scan QR to Import</text>",
+  "        <rect x=\"444\" y=\"54\" width=\"204\" height=\"204\" rx=\"16\" fill=\"#ffffff\"/>",
+  "        <g transform=\"translate(451 61)\">${qrInner}</g>",
+  "        <text x=\"546\" y=\"286\" text-anchor=\"middle\" fill=\"#cbd5e1\" font-family=\"Segoe UI,Arial,sans-serif\" font-size=\"12\" font-weight=\"600\">v2rayNG \u00b7 Hiddify \u00b7 Clash</text>",
+  "      </svg>`;",
+  "      const blob = new Blob([cardSvg], { type: \"image/svg+xml;charset=utf-8\" });",
+  "      const a = document.createElement(\"a\");",
+  "      a.href = URL.createObjectURL(blob);",
+  "      a.download = `VIP-${u.username}.svg`;",
+  "      a.click();",
+  "      toast(L(\"VIP Subscription Card downloaded!\", \"\u06a9\u0627\u0631\u062a VIP \u0627\u0634\u062a\u0631\u0627\u06a9 \u062f\u0627\u0646\u0644\u0648\u062f \u0634\u062f!\"));",
+  "    } catch (e) {",
+  "      toast(e.message, \"error\");",
+  "    }",
   "  }",
   "",
   "  const PAGES = {",
@@ -5841,7 +7452,8 @@ var app_client_default = [
   "          drawArea(document.getElementById(\"miniChart\"), mini, { height: 96, labels: false });",
   "          const sc = state.settings && state.settings.scanner;",
   "          const noClean = !sc || !Array.isArray(sc.cleanIps) || sc.cleanIps.length === 0;",
-  "          if (!state.settings.onboardingDone && noClean && !scannerState.wizardShown) {",
+  "          const isBrandNew = ov.users && ov.users.total === 0;",
+  "          if (!state.settings.onboardingDone && noClean && isBrandNew && !scannerState.wizardShown) {",
   "            scannerState.wizardShown = true;",
   "            setTimeout(() => openOnboardingWizard(), 250);",
   "          }",
@@ -5888,12 +7500,47 @@ var app_client_default = [
   "      view: scannerPage,",
   "    },",
   "    proxies: {",
-  "      title: () => L(\"Proxy Hub & Locations\", \"\u0645\u0631\u06a9\u0632 \u067e\u0631\u0648\u06a9\u0633\u06cc \u0648 \u0644\u0648\u06a9\u06cc\u0634\u0646\u200c\u0647\u0627\"),",
-  "      sub: () => L(\"Manage multi-location ProxyIP & SOCKS5 relays and assign them per user\", \"\u0645\u062f\u06cc\u0631\u06cc\u062a \u067e\u0631\u0648\u06a9\u0633\u06cc\u200c\u0647\u0627\u06cc \u0686\u0646\u062f\u0644\u0648\u06a9\u06cc\u0634\u0646 (ProxyIP / SOCKS5) \u0648 \u0627\u062e\u062a\u0635\u0627\u0635 \u0628\u0647 \u0647\u0631 \u06a9\u0627\u0631\u0628\u0631\"),",
-  "      actions: () => `<button class=\"btn\" data-act=\"test-all-proxies\">${icon(\"zap\", 14)} <span>${L(\"Test All Ping\", \"\u062a\u0633\u062a \u067e\u06cc\u0646\u06af \u0647\u0645\u0647\")}</span></button>",
-  "        <button class=\"btn btn-primary\" data-act=\"add-proxy\">${icon(\"plus\", 14)} <span>${L(\"Add Proxy\", \"\u0627\u0641\u0632\u0648\u062f\u0646 \u067e\u0631\u0648\u06a9\u0633\u06cc\")}</span></button>`,",
+  "      title: () => L(\"External Proxy\", \"\u067e\u0631\u0648\u06a9\u0633\u06cc \u062e\u0627\u0631\u062c\u06cc\"),",
+  "      sub: () => L(\"Auto-detect SOCKS5, HTTP CONNECT & Cloudflare ProxyIP with live test before save\", \"\u062a\u0634\u062e\u06cc\u0635 \u062e\u0648\u062f\u06a9\u0627\u0631 SOCKS5\u060c HTTP \u0648 ProxyIP \u0647\u0645\u0631\u0627\u0647 \u0628\u0627 \u062a\u0633\u062a \u0632\u0646\u062f\u0647 \u0642\u0628\u0644 \u0627\u0632 \u0630\u062e\u06cc\u0631\u0647 \u0648 \u062a\u0633\u062a \u06af\u0631\u0648\u0647\u06cc\"),",
+  "      actions: () => `<button class=\"btn\" data-act=\"test-all-proxies\">${icon(\"zap\", 14)} <span>${L(\"Ping All\", \"\u062a\u0633\u062a \u0647\u0645\u0647\")}</span></button>",
+  "        <button class=\"btn\" data-act=\"toggle-px-bulk\">${icon(\"bulk\", 14)} <span>${L(\"Bulk Check\", \"\u062a\u0633\u062a \u06af\u0631\u0648\u0647\u06cc\")}</span></button>",
+  "        <button class=\"btn btn-primary\" data-act=\"toggle-px-add\">${icon(\"plus\", 14)} <span>${L(\"Add Proxy\", \"\u0627\u0641\u0632\u0648\u062f\u0646 \u067e\u0631\u0648\u06a9\u0633\u06cc\")}</span></button>`,",
   "      load: loadProxies,",
   "      view: proxiesPage,",
+  "    },",
+  "    suggest: {",
+  "      title: () => L(\"Suggest & Free Proxy Sources\", \"\u0645\u0646\u0627\u0628\u0639 \u067e\u0631\u0648\u06a9\u0633\u06cc \u0648 \u0627\u0628\u0632\u0627\u0631\u0647\u0627\u06cc \u067e\u06cc\u0634\u0646\u0647\u0627\u062f\u06cc\"),",
+  "      sub: () => L(\"Curated free proxy lists, ProxyIP dorks, clients and scanners\", \"\u0633\u0627\u06cc\u062a\u200c\u0647\u0627\u06cc \u0645\u0631\u062c\u0639 \u067e\u0631\u0648\u06a9\u0633\u06cc \u0631\u0627\u06cc\u06af\u0627\u0646\u060c \u06a9\u0648\u0626\u0631\u06cc\u200c\u0647\u0627\u06cc FOFA/Shodan\u060c \u06a9\u0644\u0627\u06cc\u0646\u062a\u200c\u0647\u0627 \u0648 \u0627\u0633\u06a9\u0646\u0631\u0647\u0627\"),",
+  "      load: async () => ({}),",
+  "      view: suggestPage,",
+  "    },",
+  "    channelbot: {",
+  "      title: () => L(\"Telegram Channel Bot\", \"\u0631\u0628\u0627\u062a \u0627\u062e\u062a\u0635\u0627\u0635\u06cc \u06a9\u0627\u0646\u0627\u0644\"),",
+  "      sub: () => L(\"Auto-create accounts, publish QR + glass buttons to your channel & replace previous users\", \"\u0633\u0627\u062e\u062a \u0648 \u0627\u0631\u0633\u0627\u0644 \u062e\u0648\u062f\u06a9\u0627\u0631 \u06a9\u0627\u0646\u0641\u06cc\u06af + QR + \u062f\u06a9\u0645\u0647 \u0634\u06cc\u0634\u0647\u200c\u0627\u06cc \u062f\u0631 \u06a9\u0627\u0646\u0627\u0644 (\u0645\u062c\u0632\u0627 \u0627\u0632 \u0631\u0628\u0627\u062a \u0647\u0634\u062f\u0627\u0631)\"),",
+  "      actions: () => `<button class=\"btn\" data-act=\"cb-test\">${icon(\"zap\", 14)} <span>${L(\"Test Bot\", \"\u062a\u0633\u062a \u0631\u0628\u0627\u062a\")}</span></button>",
+  "        <button class=\"btn btn-primary\" data-act=\"cb-run\">${icon(\"rocket\", 14)} <span>${L(\"Publish Now\", \"\u0627\u0631\u0633\u0627\u0644 \u0641\u0648\u0631\u06cc\")}</span></button>`,",
+  "      load: loadChannelBot,",
+  "      view: channelBotPage,",
+  "    },",
+  "    routing: {",
+  "      title: () => L(\"Routing & Anti-DPI Shield\", \"\u0645\u0633\u06cc\u0631\u06cc\u0627\u0628\u06cc \u0647\u0648\u0634\u0645\u0646\u062f \u0648 \u0633\u067e\u0631 \u0636\u062f\u062a\u0628\u0644\u06cc\u063a\"),",
+  "      sub: () => L(\"Iran bypass, AdBlock, QUIC blocker, custom DNS & Chain Static IP\", \"\u062f\u0648\u0631 \u0632\u062f\u0646 \u0627\u06cc\u0631\u0627\u0646\u060c \u0645\u0633\u062f\u0648\u062f\u0633\u0627\u0632\u06cc \u062a\u0628\u0644\u06cc\u063a\u0627\u062a \u0648 QUIC\u060c DNS \u0627\u0645\u0646 \u0648 \u067e\u0631\u0648\u06a9\u0633\u06cc \u0632\u0646\u062c\u06cc\u0631\u0647\u200c\u0627\u06cc \u0622\u06cc\u200c\u067e\u06cc \u062b\u0627\u0628\u062a\"),",
+  "      actions: () => `<button class=\"btn btn-primary\" data-act=\"save-routing\">${icon(\"check\", 14)} <span>${L(\"Save Rules\", \"\u0630\u062e\u06cc\u0631\u0647 \u0642\u0648\u0627\u0646\u06cc\u0646\")}</span></button>`,",
+  "      load: loadRouting,",
+  "      view: routingPage,",
+  "    },",
+  "    warp: {",
+  "      title: () => L(\"WARP & AmneziaWG Pro\", \"\u0648\u0627\u0631\u067e \u067e\u0631\u0648 \u0648 AmneziaWG\"),",
+  "      sub: () => L(\"Noise-injected WireGuard & AmneziaWG anti-DPI generator\", \"\u062a\u0648\u0644\u06cc\u062f\u06a9\u0646\u0646\u062f\u0647 \u06a9\u0627\u0646\u0641\u06cc\u06af \u0648\u0627\u0631\u067e \u0648 AmneziaWG \u0628\u0627 \u0646\u0648\u06cc\u0632 \u0636\u062f \u0641\u06cc\u0644\u062a\u0631\u06cc\u0646\u06af\"),",
+  "      actions: () => `<button class=\"btn btn-primary\" data-act=\"save-warp\">${icon(\"check\", 14)} <span>${L(\"Save WARP\", \"\u0630\u062e\u06cc\u0631\u0647 \u0648\u0627\u0631\u067e\")}</span></button>`,",
+  "      load: loadWarp,",
+  "      view: warpPage,",
+  "    },",
+  "    tools: {",
+  "      title: () => L(\"Edge Diagnostics & Toolkit\", \"\u0627\u0628\u0632\u0627\u0631\u0647\u0627\u06cc \u0639\u06cc\u0628\u200c\u06cc\u0627\u0628\u06cc \u0648 \u0634\u0628\u06cc\u0647\u200c\u0633\u0627\u0632\"),",
+  "      sub: () => L(\"Live Cloudflare Edge inspector, subscription simulator & account cleaner\", \"\u0628\u0631\u0631\u0633\u06cc \u0632\u0646\u062f\u0647 \u0646\u0648\u062f \u06a9\u0644\u0648\u062f\u0641\u0644\u0631\u060c \u0634\u0628\u06cc\u0647\u200c\u0633\u0627\u0632 \u062e\u0631\u0648\u062c\u06cc \u0627\u0634\u062a\u0631\u0627\u06a9 \u0648 \u067e\u0627\u06a9\u0633\u0627\u0632\u06cc \u062e\u0648\u062f\u06a9\u0627\u0631 \u06a9\u0627\u0631\u0628\u0631\u0627\u0646\"),",
+  "      load: loadTools,",
+  "      view: toolsPage,",
   "    },",
   "    groups: {",
   "      title: () => L(\"Groups\", \"\u06af\u0631\u0648\u0647\u200c\u0647\u0627\"),",
@@ -6263,6 +7910,19 @@ var app_client_default = [
   "                packets: q(\"#sFragPackets\"),",
   "                length: q(\"#sFragLen\"),",
   "                interval: q(\"#sFragInt\")",
+  "              },",
+  "              telegramBot: q(\"#sTgBot\"),",
+  "              telegramChatId: q(\"#sTgChat\"),",
+  "              telegramAlerts: {",
+  "                onLogin: !!document.getElementById(\"tgOnLogin\")?.classList.contains(\"on\"),",
+  "                onLoginFail: !!document.getElementById(\"tgOnFail\")?.classList.contains(\"on\"),",
+  "                onUserCreate: !!document.getElementById(\"tgOnUser\")?.classList.contains(\"on\")",
+  "              },",
+  "              stealth: {",
+  "                enabled: !!document.getElementById(\"sStealthOn\")?.classList.contains(\"on\"),",
+  "                secretPath: q(\"#sStealthPath\") || \"/admin-edge\",",
+  "                decoyMode: q(\"#sDecoyMode\") || \"cloud-status\",",
+  "                decoyUrl: q(\"#sDecoyUrl\") || \"https://example.com\"",
   "              }",
   "            }),",
   "          });",
@@ -6398,8 +8058,162 @@ var app_client_default = [
   "        return;",
   "      }",
   "      case \"add-proxy\":",
-  "        openProxyDialog();",
+  "      case \"toggle-px-add\":",
+  "        proxyUiState.showAdd = !proxyUiState.showAdd;",
+  "        if (proxyUiState.showAdd) proxyUiState.showBulk = false;",
+  "        proxyUiState.testedCandidate = null;",
+  "        proxyUiState.testHtml = \"\";",
+  "        render();",
   "        return;",
+  "      case \"toggle-px-bulk\":",
+  "        proxyUiState.showBulk = !proxyUiState.showBulk;",
+  "        if (proxyUiState.showBulk) proxyUiState.showAdd = false;",
+  "        render();",
+  "        return;",
+  "      case \"toggle-px-card\": {",
+  "        if (proxyUiState.expandedIds.has(id)) proxyUiState.expandedIds.delete(id);",
+  "        else proxyUiState.expandedIds.add(id);",
+  "        const box = target.closest(\".collapse\");",
+  "        if (box) box.classList.toggle(\"open\");",
+  "        return;",
+  "      }",
+  "      case \"px-test-new\": {",
+  "        const host = (document.getElementById(\"pxHost\") || {}).value?.trim() || \"\";",
+  "        const port = Number((document.getElementById(\"pxPort\") || {}).value) || 0;",
+  "        const country = (document.getElementById(\"pxCountry\") || {}).value?.trim() || \"\";",
+  "        const protocol = (document.getElementById(\"pxProtoMode\") || {}).value || \"auto\";",
+  "        const username = (document.getElementById(\"pxUser\") || {}).value?.trim() || \"\";",
+  "        const password = (document.getElementById(\"pxPass\") || {}).value || \"\";",
+  "        if (!host || port < 1 || port > 65535) return toast(L(\"Enter valid host and port\", \"\u0622\u062f\u0631\u0633 \u0648 \u067e\u0648\u0631\u062a \u0645\u0639\u062a\u0628\u0631 \u0648\u0627\u0631\u062f \u06a9\u0646\u06cc\u062f\"), \"error\");",
+  "        const box = document.getElementById(\"pxTestResultBox\");",
+  "        const saveBtn = document.getElementById(\"pxSaveBtn\");",
+  "        const testBtn = document.getElementById(\"pxTestBtn\");",
+  "        proxyUiState.testedCandidate = null;",
+  "        if (saveBtn) saveBtn.disabled = true;",
+  "        if (testBtn) testBtn.disabled = true;",
+  "        if (box) box.innerHTML = `<div class=\"tiny muted\">\u23f3 ${L(\"Testing connection & detecting protocol...\", \"\u062f\u0631 \u062d\u0627\u0644 \u062a\u0633\u062a \u0627\u062a\u0635\u0627\u0644 \u0648 \u062a\u0634\u062e\u06cc\u0635 \u062e\u0648\u062f\u06a9\u0627\u0631 \u067e\u0631\u0648\u062a\u06a9\u0644...\")}</div>`;",
+  "        try {",
+  "          const r = await api(\"/api/proxies/test\", {",
+  "            method: \"POST\",",
+  "            body: JSON.stringify({ host, port, country, protocol, username, password })",
+  "          });",
+  "          proxyUiState.testHtml = renderProxyTestResultHtml(r);",
+  "          if (box) box.innerHTML = proxyUiState.testHtml;",
+  "          if (r.working) {",
+  "            proxyUiState.testedCandidate = { host, port, country, username, password, ...r };",
+  "            if (saveBtn) saveBtn.disabled = false;",
+  "            toast(L(`Connected (${String(r.protocol).toUpperCase()} \u00b7 ${r.ping_ms}ms)`, `\u0645\u062a\u0635\u0644 \u0634\u062f (${String(r.protocol).toUpperCase()} \u00b7 ${r.ping_ms}ms)`));",
+  "          } else {",
+  "            toast(r.error || L(\"Proxy test failed\", \"\u062a\u0633\u062a \u067e\u0631\u0648\u06a9\u0633\u06cc \u0646\u0627\u0645\u0648\u0641\u0642 \u0628\u0648\u062f\"), \"error\");",
+  "          }",
+  "        } catch (e) {",
+  "          proxyUiState.testHtml = renderProxyTestResultHtml({ working: false, error: e.message });",
+  "          if (box) box.innerHTML = proxyUiState.testHtml;",
+  "          toast(e.message, \"error\");",
+  "        } finally {",
+  "          if (testBtn) testBtn.disabled = false;",
+  "        }",
+  "        return;",
+  "      }",
+  "      case \"px-save-new\": {",
+  "        if (!proxyUiState.testedCandidate) return toast(L(\"Test proxy connection first\", \"\u0627\u0628\u062a\u062f\u0627 \u062a\u0633\u062a \u0627\u062a\u0635\u0627\u0644 \u0628\u06af\u06cc\u0631\u06cc\u062f\"), \"error\");",
+  "        try {",
+  "          await api(\"/api/proxies\", { method: \"POST\", body: JSON.stringify(proxyUiState.testedCandidate) });",
+  "          proxyUiState.testedCandidate = null;",
+  "          proxyUiState.testHtml = \"\";",
+  "          proxyUiState.showAdd = false;",
+  "          toast(L(\"External proxy saved!\", \"\u067e\u0631\u0648\u06a9\u0633\u06cc \u062e\u0627\u0631\u062c\u06cc \u0628\u0627 \u0645\u0648\u0641\u0642\u06cc\u062a \u0630\u062e\u06cc\u0631\u0647 \u0634\u062f!\"));",
+  "          render();",
+  "        } catch (e) {",
+  "          toast(e.message, \"error\");",
+  "        }",
+  "        return;",
+  "      }",
+  "      case \"px-bulk-test\": {",
+  "        const text = (document.getElementById(\"pxBulkInput\") || {}).value || \"\";",
+  "        if (!text.trim()) return toast(L(\"Paste at least one proxy\", \"\u062d\u062f\u0627\u0642\u0644 \u06cc\u06a9 \u067e\u0631\u0648\u06a9\u0633\u06cc \u0648\u0627\u0631\u062f \u06a9\u0646\u06cc\u062f\"), \"error\");",
+  "        toast(L(\"Testing proxy batch concurrently...\", \"\u062f\u0631 \u062d\u0627\u0644 \u062a\u0633\u062a \u0647\u0645\u0632\u0645\u0627\u0646 \u067e\u0631\u0648\u06a9\u0633\u06cc\u200c\u0647\u0627...\"));",
+  "        try {",
+  "          const r = await api(\"/api/proxies/bulk-test\", { method: \"POST\", body: JSON.stringify({ text }) });",
+  "          proxyUiState.bulkResults = r.results || [];",
+  "          toast(L(`${r.workingCount}/${r.total} proxies working!`, `${r.workingCount} \u0627\u0632 ${r.total} \u067e\u0631\u0648\u06a9\u0633\u06cc \u0633\u0627\u0644\u0645 \u0628\u0648\u062f!`));",
+  "          render();",
+  "        } catch (e) {",
+  "          toast(e.message, \"error\");",
+  "        }",
+  "        return;",
+  "      }",
+  "      case \"px-bulk-save\": {",
+  "        const working = proxyUiState.bulkResults.filter((x) => x.working);",
+  "        if (!working.length) return;",
+  "        try {",
+  "          const r = await api(\"/api/proxies/bulk-save\", { method: \"POST\", body: JSON.stringify({ proxies: working }) });",
+  "          proxyUiState.bulkResults = [];",
+  "          proxyUiState.showBulk = false;",
+  "          toast(L(`Imported ${r.added} working proxies!`, `${r.added} \u067e\u0631\u0648\u06a9\u0633\u06cc \u0633\u0627\u0644\u0645 \u0627\u0636\u0627\u0641\u0647 \u0634\u062f!`));",
+  "          render();",
+  "        } catch (e) {",
+  "          toast(e.message, \"error\");",
+  "        }",
+  "        return;",
+  "      }",
+  "      case \"px-manage-users\":",
+  "        openProxyUsersModal(id);",
+  "        return;",
+  "      case \"cb-toggle-px\":",
+  "        target.classList.toggle(\"btn-primary\");",
+  "        return;",
+  "      case \"cb-save\": {",
+  "        const gVal = (elId) => (document.getElementById(elId) || {}).value || \"\";",
+  "        const selectedPx = [...document.querySelectorAll('#cbProxyChips button.btn-primary')].map((b) => b.dataset.id).filter(Boolean);",
+  "        try {",
+  "          await api(\"/api/channel-bot/config\", {",
+  "            method: \"POST\",",
+  "            body: JSON.stringify({",
+  "              enabled: !!document.getElementById(\"cbEnabled\")?.classList.contains(\"on\"),",
+  "              token: gVal(\"cbToken\").trim(),",
+  "              channel: gVal(\"cbChannel\").trim(),",
+  "              intervalMinutes: Number(gVal(\"cbInterval\")) || 60,",
+  "              usernamePrefix: gVal(\"cbPrefix\").trim() || \"pg-ch\",",
+  "              trafficLimitGb: Number(gVal(\"cbLimit\")) || 0,",
+  "              expireDays: Number(gVal(\"cbDays\")) || 0,",
+  "              replacePrevious: !!document.getElementById(\"cbReplace\")?.classList.contains(\"on\"),",
+  "              includeQr: !!document.getElementById(\"cbQr\")?.classList.contains(\"on\"),",
+  "              proxyIds: selectedPx,",
+  "              captionTemplate: gVal(\"cbCaption\"),",
+  "              btnSubText: gVal(\"cbBtnSub\"),",
+  "              btnChannelText: gVal(\"cbBtnChan\")",
+  "            })",
+  "          });",
+  "          toast(L(\"Channel Bot settings saved!\", \"\u062a\u0646\u0638\u06cc\u0645\u0627\u062a \u0631\u0628\u0627\u062a \u06a9\u0627\u0646\u0627\u0644 \u0630\u062e\u06cc\u0631\u0647 \u0634\u062f!\"));",
+  "          render();",
+  "        } catch (e) {",
+  "          toast(e.message, \"error\");",
+  "        }",
+  "        return;",
+  "      }",
+  "      case \"cb-test\": {",
+  "        const token = (document.getElementById(\"cbToken\") || {}).value?.trim();",
+  "        const channel = (document.getElementById(\"cbChannel\") || {}).value?.trim();",
+  "        try {",
+  "          const r = await api(\"/api/channel-bot/test\", { method: \"POST\", body: JSON.stringify({ token, channel }) });",
+  "          toast(L(`Bot ${r.botUsername} OK${r.channelTitle ? \" \u00b7 \" + r.channelTitle : \"\"}`, `\u0631\u0628\u0627\u062a ${r.botUsername} \u0645\u062a\u0635\u0644 \u0627\u0633\u062a${r.channelTitle ? \" \u00b7 \" + r.channelTitle : \"\"}`));",
+  "        } catch (e) {",
+  "          toast(e.message, \"error\");",
+  "        }",
+  "        return;",
+  "      }",
+  "      case \"cb-run\": {",
+  "        toast(L(\"Creating user & publishing to Telegram channel...\", \"\u062f\u0631 \u062d\u0627\u0644 \u0633\u0627\u062e\u062a \u06a9\u0627\u0631\u0628\u0631 \u0648 \u0627\u0631\u0633\u0627\u0644 \u0628\u0647 \u06a9\u0627\u0646\u0627\u0644...\"));",
+  "        try {",
+  "          const r = await api(\"/api/channel-bot/run\", { method: \"POST\", body: JSON.stringify({}) });",
+  "          toast(L(`Published ${r.user.username} to channel!`, `\u06a9\u0627\u0631\u0628\u0631 ${r.user.username} \u0628\u0627 \u0645\u0648\u0641\u0642\u06cc\u062a \u062f\u0631 \u06a9\u0627\u0646\u0627\u0644 \u0645\u0646\u062a\u0634\u0631 \u0634\u062f!`));",
+  "          render();",
+  "        } catch (e) {",
+  "          toast(e.message, \"error\");",
+  "        }",
+  "        return;",
+  "      }",
   "      case \"test-all-proxies\": {",
   "        toast(L(\"Testing all proxy locations...\", \"\u062f\u0631 \u062d\u0627\u0644 \u062a\u0633\u062a \u067e\u06cc\u0646\u06af \u0647\u0645\u0647 \u0644\u0648\u06a9\u06cc\u0634\u0646\u200c\u0647\u0627...\"));",
   "        try {",
@@ -6479,6 +8293,145 @@ var app_client_default = [
   "            }",
   "          };",
   "          inp.click();",
+  "        }",
+  "        return;",
+  "      }",
+  "      case \"toggle-check\":",
+  "        target.classList.toggle(\"on\");",
+  "        return;",
+  "      case \"download-vip-card\":",
+  "        downloadVipCard(id);",
+  "        return;",
+  "      case \"save-routing\": {",
+  "        const gSw = (elId) => !!document.getElementById(elId)?.classList.contains(\"on\");",
+  "        const gVal = (elId) => (document.getElementById(elId) || {}).value || \"\";",
+  "        try {",
+  "          const r = await api(\"/api/settings\", {",
+  "            method: \"PATCH\",",
+  "            body: JSON.stringify({",
+  "              routing: {",
+  "                bypassIran: gSw(\"rtIran\"),",
+  "                bypassLan: gSw(\"rtLan\"),",
+  "                blockQuic: gSw(\"rtQuic\"),",
+  "                blockAds: gSw(\"rtAds\"),",
+  "                blockMalware: gSw(\"rtMalware\"),",
+  "                blockPorn: gSw(\"rtPorn\"),",
+  "                remoteDns: gVal(\"rtDnsPreset\"),",
+  "                customDirect: gVal(\"rtDirect\"),",
+  "                customProxy: gVal(\"rtProxy\"),",
+  "                customBlock: gVal(\"rtBlock\")",
+  "              },",
+  "              chainProxy: {",
+  "                enabled: gSw(\"chEnabled\"),",
+  "                name: gVal(\"chName\").trim() || \"Static Chain IP\",",
+  "                uri: gVal(\"chUri\").trim()",
+  "              }",
+  "            })",
+  "          });",
+  "          state.settings = { ...state.settings, ...(r.settings || {}) };",
+  "          toast(L(\"Routing & Chain Proxy saved!\", \"\u0642\u0648\u0627\u0646\u06cc\u0646 \u0645\u0633\u06cc\u0631\u06cc\u0627\u0628\u06cc \u0648 \u067e\u0631\u0648\u06a9\u0633\u06cc \u0632\u0646\u062c\u06cc\u0631\u0647\u200c\u0627\u06cc \u0630\u062e\u06cc\u0631\u0647 \u0634\u062f!\"));",
+  "          render();",
+  "        } catch (e) {",
+  "          toast(e.message, \"error\");",
+  "        }",
+  "        return;",
+  "      }",
+  "      case \"pick-warp-ep\": {",
+  "        const inp = document.getElementById(\"wEndpoint\");",
+  "        if (inp) inp.value = target.dataset.ep || \"\";",
+  "        return;",
+  "      }",
+  "      case \"save-warp\": {",
+  "        const gVal = (elId) => (document.getElementById(elId) || {}).value || \"\";",
+  "        try {",
+  "          const r = await api(\"/api/settings\", {",
+  "            method: \"PATCH\",",
+  "            body: JSON.stringify({",
+  "              warp: {",
+  "                enabled: true,",
+  "                endpoint: gVal(\"wEndpoint\").trim() || \"162.159.192.1:2408\",",
+  "                mtu: Number(gVal(\"wMtu\")) || 1280,",
+  "                privateKey: gVal(\"wPriv\").trim(),",
+  "                publicKey: gVal(\"wPub\").trim() || \"bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=\",",
+  "                reserved: gVal(\"wRes\").trim() || \"0,0,0\",",
+  "                addressV4: gVal(\"wV4\").trim() || \"172.16.0.2/32\",",
+  "                addressV6: gVal(\"wV6\").trim() || \"2606:4700:110:8a36:df92:102a:9602:fa18/128\",",
+  "                noiseCount: gVal(\"wNC\").trim() || \"10-20\",",
+  "                noiseSize: gVal(\"wNS\").trim() || \"50-100\",",
+  "                noiseDelay: gVal(\"wND\").trim() || \"10-30\",",
+  "                amneziaJc: Number(gVal(\"wJc\")) || 4,",
+  "                amneziaJmin: Number(gVal(\"wJmin\")) || 40,",
+  "                amneziaJmax: Number(gVal(\"wJmax\")) || 70",
+  "              }",
+  "            })",
+  "          });",
+  "          state.settings = { ...state.settings, ...(r.settings || {}) };",
+  "          toast(L(\"WARP Pro profile saved!\", \"\u062a\u0646\u0638\u06cc\u0645\u0627\u062a \u0648\u0627\u0631\u067e \u067e\u0631\u0648 \u0630\u062e\u06cc\u0631\u0647 \u0634\u062f!\"));",
+  "          render();",
+  "        } catch (e) {",
+  "          toast(e.message, \"error\");",
+  "        }",
+  "        return;",
+  "      }",
+  "      case \"download-warp-conf\": {",
+  "        try {",
+  "          const exp = await api(\"/api/warp/export\");",
+  "          const blob = new Blob([exp.amneziaConf || \"\"], { type: \"text/plain;charset=utf-8\" });",
+  "          const a = document.createElement(\"a\");",
+  "          a.href = URL.createObjectURL(blob);",
+  "          a.download = \"pasarguard-amnezia-warp.conf\";",
+  "          a.click();",
+  "          toast(L(\"Downloaded AmneziaWG .conf!\", \"\u0641\u0627\u06cc\u0644 AmneziaWG \u062f\u0627\u0646\u0644\u0648\u062f \u0634\u062f!\"));",
+  "        } catch (e) {",
+  "          toast(e.message, \"error\");",
+  "        }",
+  "        return;",
+  "      }",
+  "      case \"test-telegram\": {",
+  "        const bot = (document.getElementById(\"sTgBot\") || {}).value || \"\";",
+  "        const chat = (document.getElementById(\"sTgChat\") || {}).value || \"\";",
+  "        try {",
+  "          await api(\"/api/telegram/test\", { method: \"POST\", body: JSON.stringify({ telegramBot: bot, telegramChatId: chat }) });",
+  "          toast(L(\"Test message sent to Telegram!\", \"\u067e\u06cc\u0627\u0645 \u062a\u0633\u062a \u0628\u0627 \u0645\u0648\u0641\u0642\u06cc\u062a \u0628\u0647 \u062a\u0644\u06af\u0631\u0627\u0645 \u0627\u0631\u0633\u0627\u0644 \u0634\u062f!\"));",
+  "        } catch (e) {",
+  "          toast(e.message, \"error\");",
+  "        }",
+  "        return;",
+  "      }",
+  "      case \"run-sub-sim\": {",
+  "        const tok = (document.getElementById(\"simUser\") || {}).value;",
+  "        const fmt = (document.getElementById(\"simFmt\") || {}).value || \"v2ray\";",
+  "        const out = document.getElementById(\"simOutput\");",
+  "        if (!tok) return toast(L(\"Select a user first\", \"\u0627\u0628\u062a\u062f\u0627 \u06cc\u06a9 \u06a9\u0627\u0631\u0628\u0631 \u0627\u0646\u062a\u062e\u0627\u0628 \u06a9\u0646\u06cc\u062f\"), \"error\");",
+  "        if (out) out.value = L(\"Loading live subscription...\", \"\u062f\u0631 \u062d\u0627\u0644 \u062f\u0631\u06cc\u0627\u0641\u062a \u062e\u0631\u0648\u062c\u06cc...\");",
+  "        try {",
+  "          const subBase = `/${state.settings.subPath || \"sub\"}/${tok}/${fmt}`;",
+  "          const res = await fetch(subBase, { headers: { accept: \"text/plain\" } });",
+  "          let txt = await res.text();",
+  "          if (fmt === \"v2ray\") {",
+  "            try { txt = atob(txt.trim()); } catch {}",
+  "          }",
+  "          if (out) out.value = txt;",
+  "        } catch (e) {",
+  "          if (out) out.value = e.message;",
+  "        }",
+  "        return;",
+  "      }",
+  "      case \"copy-sim-out\": {",
+  "        const txt = (document.getElementById(\"simOutput\") || {}).value || \"\";",
+  "        if (txt) copyText(txt);",
+  "        return;",
+  "      }",
+  "      case \"cleanup-users\": {",
+  "        const mode = target.dataset.mode || \"expired\";",
+  "        if (await confirmDialog(L(\"Purge users\", \"\u067e\u0627\u06a9\u0633\u0627\u0632\u06cc \u06a9\u0627\u0631\u0628\u0631\u0627\u0646\"), L(`Delete all ${mode} accounts permanently?`, `\u062a\u0645\u0627\u0645 \u062d\u0633\u0627\u0628\u200c\u0647\u0627\u06cc ${mode} \u0628\u0631\u0627\u06cc \u0647\u0645\u06cc\u0634\u0647 \u062d\u0630\u0641 \u0634\u0648\u0646\u062f\u061f`), L(\"Delete\", \"\u062d\u0630\u0641\"))) {",
+  "          try {",
+  "            const r = await api(\"/api/tools/cleanup\", { method: \"POST\", body: JSON.stringify({ mode }) });",
+  "            toast(L(`Removed ${r.removed} account(s)`, `${r.removed} \u062d\u0633\u0627\u0628 \u067e\u0627\u06a9\u0633\u0627\u0632\u06cc \u0634\u062f`));",
+  "            render();",
+  "          } catch (e) {",
+  "            toast(e.message, \"error\");",
+  "          }",
   "        }",
   "        return;",
   "      }",
@@ -6592,6 +8545,13 @@ async function handleSubscription({ request, env, url, store, state, token, suff
       "support-url": state.settings.channelUrl || "https://t.me/tuunnel_net"
     });
   }
+  if (suffix === "warp" || fmtParam === "warp") {
+    const wOut = buildWarpExports(state.settings, user);
+    return textResponse(wOut.amneziaConf, "text/plain", {
+      "subscription-userinfo": userInfoHeader(user),
+      "content-disposition": `inline; filename="pasarguard-warp-${user.username}.conf"`
+    });
+  }
   if (suffix === "singbox" || suffix === "sing-box" || fmtParam === "singbox") {
     return textResponse(buildSingboxSubscription(links, user, state.settings), "application/json", {
       "subscription-userinfo": userInfoHeader(user)
@@ -6664,8 +8624,27 @@ var src_default = {
           const response = await handleApi({ request, env, ctx, url, state, store, session, origin });
           return withHeaders(response, { "cache-control": "no-store", ...SECURITY_HEADERS });
         }
+        const stealthCfg = state.settings.stealth || {};
+        const secretPath = "/" + String(stealthCfg.secretPath || "admin-edge").replace(/^\/+|\/+$/g, "");
+        const renderDecoy = async () => {
+          if (stealthCfg.decoyMode === "proxy" && stealthCfg.decoyUrl && /^https?:\/\//i.test(stealthCfg.decoyUrl)) {
+            try {
+              const target = new URL(stealthCfg.decoyUrl);
+              const proxied = await fetch(target.origin + url.pathname + url.search, {
+                headers: { "user-agent": request.headers.get("user-agent") || "Mozilla/5.0" }
+              });
+              return new Response(proxied.body, { status: proxied.status, headers: { "content-type": proxied.headers.get("content-type") || "text/html; charset=utf-8" } });
+            } catch {}
+          }
+          return htmlResponse(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cloud Telemetry Status</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1120;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif}.box{max-width:460px;padding:32px;border-radius:16px;background:#111827;border:1px solid #1f2937;text-align:center}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#22c55e;margin-right:8px}h1{font-size:20px;margin:0 0 8px}p{color:#94a3b8;font-size:14px;line-height:1.6;margin:0}</style></head><body><div class="box"><h1><span class="dot"></span>All Systems Operational</h1><p>Edge distribution node <b>${url.hostname}</b> is healthy and serving static telemetry assets normally.</p></div></body></html>`, 200);
+        };
+        if (stealthCfg.enabled && path === secretPath) {
+          if (session) return Response.redirect(`${origin}/`, 302);
+          return htmlResponse(renderLogin({ settings: state.settings, lang, theme }));
+        }
         if (path === "/login") {
           if (session) return Response.redirect(`${origin}/`, 302);
+          if (stealthCfg.enabled) return renderDecoy();
           return htmlResponse(renderLogin({ settings: state.settings, lang, theme }));
         }
         if (path === "/assets/app.js") {
@@ -6692,14 +8671,14 @@ var src_default = {
           return Response.redirect(`${origin}/sub/${url.searchParams.get("token")}`, 302);
         }
         if (path === "/" || path === "/dashboard" || path === "/dashboard/") {
-          if (!session) return Response.redirect(`${origin}/login`, 302);
+          if (!session) return stealthCfg.enabled ? renderDecoy() : Response.redirect(`${origin}/login`, 302);
           return htmlResponse(renderDashboardShell({ settings: state.settings, admin: { username: session.admin.username, role: session.admin.role, id: session.admin.id }, lang, theme }));
         }
         if (path.startsWith("/api")) return textResponse(JSON.stringify({ error: "Not found" }), "application/json", {}, 404);
         if (session) {
           return htmlResponse(renderDashboardShell({ settings: state.settings, admin: { username: session.admin.username, role: session.admin.role, id: session.admin.id }, lang, theme }), 200);
         }
-        return Response.redirect(`${origin}/login`, 302);
+        return stealthCfg.enabled ? renderDecoy() : Response.redirect(`${origin}/login`, 302);
       } catch (error) {
         return textResponse(JSON.stringify({ error: error.message }), "application/json", {}, 500);
       }
@@ -6709,6 +8688,19 @@ var src_default = {
         headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" }
       });
     }
+  },
+  async scheduled(event, env, ctx) {
+    try {
+      const store = new Store(env);
+      const state = await store.get("");
+      const ch = state && state.settings && state.settings.channelBot;
+      if (!ch || !ch.enabled || !ch.token || !ch.channel) return;
+      const now = nowSec();
+      if (ch.nextRunAt && now < ch.nextRunAt) return;
+      const origin = state.settings.lastOrigin || (state.settings.subDomain ? `https://${state.settings.subDomain.replace(/^https?:\/\//, "").replace(/\/+$/, "")}` : "");
+      if (!origin) return;
+      await runChannelBotOnce(state, store, ctx, origin);
+    } catch {}
   }
 };
 export {

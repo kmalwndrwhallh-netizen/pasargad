@@ -1,23 +1,22 @@
 <div align="center">
 
-<img src="./assets/banner.svg" alt="PasarGuard Edge v4.2 — Quantum Proxy & Edge Panel" width="100%" />
+<img src="./assets/banner.svg" alt="PasarGuard Edge v6 Ultra — Serverless Dual-Bot Proxy Panel" width="100%" />
 
 <br/><br/>
 
 [![Telegram Channel](https://img.shields.io/badge/TELEGRAM-@tuunnel__net-0EA5E9?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/tuunnel_net)
-[![Cloudflare Edge](https://img.shields.io/badge/EDGE-WORKERS%20%26%20PAGES-F38020?style=for-the-badge&logo=cloudflare&logoColor=white)](https://workers.cloudflare.com/)
-[![Protocols](https://img.shields.io/badge/CORE-VLESS%20%7C%20TROJAN%20%7C%20SOCKS5-6366F1?style=for-the-badge)](#architecture)
-[![Anti-DPI](https://img.shields.io/badge/ANTI--DPI-0--RTT%20%2B%20FRAGMENT-A855F7?style=for-the-badge)](#features)
-[![Version](https://img.shields.io/badge/RELEASE-v4.2%20PRO-10B981?style=for-the-badge)](#deploy)
+[![Cloudflare Edge](https://img.shields.io/badge/RUNTIME-CLOUDFLARE%20EDGE%20%2B%20CRON-F38020?style=for-the-badge&logo=cloudflare&logoColor=white)](https://workers.cloudflare.com/)
+[![Protocols](https://img.shields.io/badge/CORE-VLESS%20%7C%20TROJAN%20%7C%20SOCKS5%20%7C%20HTTP%20%7C%20WARP-6366F1?style=for-the-badge)](#features)
+[![Dual Bot](https://img.shields.io/badge/BOTS-CHANNEL%20BOT%20%2B%20ALERT%20BOT-A855F7?style=for-the-badge)](#features)
+[![Release](https://img.shields.io/badge/RELEASE-v6.0%20ULTRA-10B981?style=for-the-badge)](#deploy)
 
-<h1>PasarGuard Edge v4.2 — Serverless Multi-Location Proxy Panel</h1>
-<p><b>پنل مدیریت حرفه‌ای، پرسرعت و چندلوکیشن پاسارگارد روی لبه کلودفلر — بدون نیاز به VPS</b></p>
+<h1>PasarGuard Edge v6 ULTRA</h1>
+<p><b>پنل مدیریت و تانل تمام‌عیار کلودفلر با موتور پروکسی خارجی، ربات کانال مستقل و ضد فیلترینگ — بدون نیاز به VPS</b></p>
 
 <p>
-  <a href="#features">⚡ امکانات کلیدی</a> •
+  <a href="#features">⚡ امکانات نسخه ۶</a> •
   <a href="#architecture">🛰️ معماری شبکه</a> •
-  <a href="#deploy">🚀 نصب سریع</a> •
-  <a href="#scanner-proxy">🌍 اسکنر و پروکسی</a> •
+  <a href="#deploy">🚀 راه‌اندازی ۲ دقیقه‌ای</a> •
   <a href="#endpoints">🔗 لینک‌های اشتراک</a>
 </p>
 
@@ -26,67 +25,67 @@
 ---
 
 <a id="architecture"></a>
-## 🛰️ Architecture | معماری و جریان ترافیک
+## 🛰️ Architecture | معماری شبکه لبه
 
-**PasarGuard Edge v4.2** یک موتور کامل مدیریت و تانل شبکه است که در قالب یک فایل یکپارچه و بدون وابستگی (`_worker.js`) روی شبکه جهانی Anycast کلودفلر اجرا می‌شود. از اسکن آی‌پی تمیز و انتخاب لوکیشن خروجی (ProxyIP و SOCKS5) برای هر کاربر گرفته تا خروجی Fragment ضد فیلترینگ، Clash YAML و QR آفلاین — همه‌چیز مستقیماً داخل خود پنل مدیریت می‌شود.
+**PasarGuard Edge v6 ULTRA** یک هسته یکپارچه (`_worker.js`) روی شبکه جهانی کلودفلر است که علاوه بر تانل پرسرعت VLESS و Trojan، از **پروکسی‌های خارجی HTTP CONNECT، SOCKS5 و ProxyIP** با تشخیص خودکار پروتکل، پینگ و کشور پشتیبانی می‌کند و دو ربات تلگرام کاملاً مستقل (**ربات کانال زمان‌بندی‌شده** + **ربات هشدار ادمین**) را به‌صورت بومی اجرا می‌کند.
 
 <div align="center">
-  <img src="./assets/preview.svg" alt="PasarGuard Edge v4.2 Architecture" width="100%" />
+  <img src="./assets/preview.svg" alt="PasarGuard Edge v6 Architecture" width="100%" />
 </div>
 
 ---
 
 <a id="features"></a>
-## ⚡ Flagship Features | امکانات نسل جدید
+## ⚡ Flagship Capabilities | امکانات کامل نسخه ۶ اولترا
 
 <table>
   <thead>
     <tr>
-      <th width="25%">Feature</th>
+      <th width="26%">Module</th>
       <th width="37%">Capabilities</th>
-      <th width="38%" align="right">توضیحات فارسی</th>
+      <th width="37%" align="right">توضیحات فارسی</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td><b>🛰️ Dual-Engine IP Scanner</b></td>
-      <td>Hybrid ISP-direct &amp; Edge TCP-443 Clean IP scanner + instant <code>CloudflareSpeedTest</code> paste parser &amp; 1-click config injection.</td>
-      <td align="right">اسکنر دوگانه آی‌پی تمیز + تشخیص خودکار خروجی <code>CloudflareSpeedTest</code> و تزریق یک‌کلیک مستقیم داخل کانفیگ همه کاربران</td>
+      <td><b>🌐 External Proxy Engine</b></td>
+      <td>Mandatory live test before save: auto-detects <b>SOCKS5</b>, <b>HTTP CONNECT</b> &amp; <b>ProxyIP</b>, measures ping, discovers Egress IP &amp; Country Flag, plus <b>20x Bulk Proxy Checker</b> &amp; per-proxy user manager.</td>
+      <td align="right">مدیریت پروکسی خارجی با تست اتصال اجباری قبل از ذخیره، تشخیص خودکار <b>SOCKS5 / HTTP / ProxyIP</b>، استخراج پینگ، Egress IP و پرچم کشور + <b>تست و ورود گروهی ۲۰تایی</b> و مدیریت کاربران هر پروکسی</td>
     </tr>
     <tr>
-      <td><b>🌍 Multi-Location Proxy Hub</b></td>
-      <td>Add unlimited <b>ProxyIP</b> &amp; <b>SOCKS5</b> exits per country (DE, NL, US, SG, etc.), run live TCP ping tests, and hunt fresh proxies via built-in sources.</td>
-      <td align="right">مدیریت نامحدود پروکسی‌های <b>ProxyIP</b> و <b>SOCKS5</b> برای کشورهای مختلف، تست پینگ زنده و بخش اختصاصی منابع برداشتن پروکسی تمیز</td>
+      <td><b>📣 Dedicated Channel Bot</b></td>
+      <td>Independent Bot Token (completely separate from Admin Alert Bot): auto-creates users on Cloudflare Cron, posts QR + custom HTML caption + Glass Inline Buttons to your channel, auto-replaces previous user, with rollback on failure.</td>
+      <td align="right"><b>ربات اختصاصی کانال</b> با توکن کاملاً مجزا از ربات هشدار: ساخت و ارسال خودکار کانفیگ با QR و دکمه‌های شیشه‌ای روی Cron کلودفلر، حذف خودکار کاربر قبلی، انتخاب لوکیشن اختصاصی و پاکسازی در صورت خطای ارسال</td>
     </tr>
     <tr>
-      <td><b>🎯 Per-User Geo Routing</b></td>
-      <td>Assign one or multiple exit locations directly inside the <b>Create / Edit User</b> modal — traffic routes natively via <code>?px=&lt;id&gt;</code>.</td>
-      <td align="right">انتخاب مستقیم پروکسی و لوکیشن خروجی هنگام ساخت یا ویرایش هر کاربر؛ ساخت خودکار کانفیگ اختصاصی با پرچم همان کشور</td>
+      <td><b>🔖 Suggest Resource Hub</b></td>
+      <td>Built-in accordion directory of free proxy lists (<code>Free-Proxy-List</code>, <code>ProxyScrape</code>, <code>GeoNode</code>, <code>ProxyDB</code>, etc.), FOFA/Shodan/Censys/Hunter dorks, clients &amp; scanners.</td>
+      <td align="right">بخش اختصاصی <b>منابع و پیشنهادها</b> شامل ۸ سایت برتر پروکسی رایگان، کوئری‌های آماده FOFA/Shodan/Censys/Hunter، کلاینت‌ها و اسکنرها</td>
     </tr>
     <tr>
-      <td><b>🚀 First-Run Connect Wizard</b></td>
-      <td>Interactive 3-step launchpad on first login: scan/add Clean IP, test proxy locations, and issue a working subscription in under 60 seconds.</td>
-      <td align="right">ویزارد هوشمند اولین ورود: اسکن آی‌پی تمیز، افزودن به کانفیگ، تست لوکیشن‌ها و ساخت اولین اشتراک فعال در کمتر از یک دقیقه</td>
+      <td><b>🛰️ First-Run IP Scanner</b></td>
+      <td>Launches strictly for fresh installs to scan, fetch, or paste Clean IPs &amp; inject them into configs with one click — stays out of the way for existing admins.</td>
+      <td align="right">اسکنر اختصاصی آی‌پی تمیز فقط برای شروع اولیه؛ اسکن هیبریدی + دریافت آنلاین + استخراج خودکار خروجی <code>CloudflareSpeedTest</code></td>
     </tr>
     <tr>
-      <td><b>🛡️ Anti-DPI TLS Fragment</b></td>
-      <td>Built-in customizable TLS Fragment generator (<code>tlshello</code>, length &amp; interval) exported ready-to-import on <code>/sub/&lt;token&gt;/fragment</code>.</td>
-      <td align="right">تنظیمات کامل Fragment ضد فیلترینگ با خروجی JSON آماده ایمپورت در v2rayNG، v2rayN و Hiddify</td>
+      <td><b>🔗 Chain Proxy &amp; Routing</b></td>
+      <td>Chain Cloudflare into any VLESS/Trojan/SOCKS5 for a 100% static IP + Iran/LAN bypass, AdBlock, Malware &amp; QUIC blocker, custom DoH DNS &amp; domain rules.</td>
+      <td align="right">پروکسی زنجیره‌ای برای تثبیت آی‌پی ثابت (ترید و هوش مصنوعی) + دور زدن سایت‌های ایران، ضدتبلیغ، مسدودسازی QUIC و DNS امن</td>
     </tr>
     <tr>
-      <td><b>⚡ True 0-RTT + SOCKS5 Core</b></td>
-      <td>Zero-header Trojan &amp; 0-RTT VLESS WebSocket engine with native RFC-1928 SOCKS5 handshakes and auto ProxyIP failover.</td>
-      <td align="right">هسته پرسرعت VLESS و Trojan با <code>0-RTT Early Data</code>، پشتیبانی بومی از SOCKS5 و جایگزینی خودکار در برابر اختلال</td>
+      <td><b>🔥 WARP &amp; AmneziaWG Pro</b></td>
+      <td>Built-in clean WARP endpoints, WireGuard + Noise &amp; AmneziaWG (<code>Jc/Jmin/Jmax</code>) generator with instant <code>.conf</code>, URI &amp; <code>/sub/&lt;token&gt;/warp</code> export.</td>
+      <td align="right">موتور کامل وارپ پرو و AmneziaWG با نویز ضد فیلترینگ، اندپوینت‌های آماده و خروجی یک‌کلیک برای Hiddify و Amnezia</td>
     </tr>
     <tr>
-      <td><b>💾 1-Click Backup &amp; Restore</b></td>
-      <td>Export and restore all users, clean IPs, proxies, hosts, and settings as a single portable JSON snapshot.</td>
-      <td align="right">بکاپ‌گیری و بازیابی کامل تمام کاربران، پروکسی‌ها، آی‌پی‌های تمیز و تنظیمات پنل تنها با یک کلیک</td>
+      <td><b>🕵️ Stealth + Admin Alert Bot</b></td>
+      <td>Hide <code>/login</code> behind a secret path with a realistic decoy or reverse-proxied website + separate Admin Alert Bot for live login, failed-auth &amp; user-creation alerts.</td>
+      <td align="right">حالت مخفی‌سازی پنل با سایت پوششی و آدرس مخفی ورود + ربات هشدار ادمین مجزا برای گزارش لحظه‌ای ورودها و ساخت کاربران</td>
     </tr>
     <tr>
-      <td><b>📡 Smart Sub &amp; Offline QR</b></td>
-      <td>Auto-detects browsers, v2rayNG, v2rayN, Hiddify, Karing, Streisand &amp; Clash Meta with built-in vector SVG QR codes.</td>
-      <td align="right">صفحه اشتراک اختصاصی با تشخیص هوشمند کلاینت، خروجی Base64 / Clash / Fragment و تولید آفلاین QR بدون سرویس خارجی</td>
+      <td><b>🎴 VIP Card &amp; Edge Toolkit</b></td>
+      <td>Downloadable dark-gold <b>VIP QR Cards</b>, live Edge node diagnostics, multi-format subscription inspector, 1-click expired-user purge &amp; full JSON backup/restore.</td>
+      <td align="right">تولید کارت VIP اشتراک با QR، عیب‌یابی نود کلودفلر، شبیه‌ساز زنده اشتراک، پاکسازی حساب‌های منقضی و بکاپ کامل JSON</td>
     </tr>
   </tbody>
 </table>
@@ -94,62 +93,39 @@
 ---
 
 <a id="deploy"></a>
-## 🚀 Quick Deployment | آموزش راه‌اندازی در ۲ دقیقه
+## 🚀 Quick Deployment | آموزش راه‌اندازی
 
-### 1. Upload to GitHub | آپلود در مخزن گیت‌هاب
-Upload `_worker.js`, `wrangler.toml`, `package.json`, `README.md`, `.gitignore`, and the `assets/` folder directly to the **root** of a **Private** GitHub repository.
-
-### 2. Deploy on Cloudflare | اتصال به کلودفلر
-* **Workers:** Go to **Cloudflare Dashboard → Workers & Pages → Create → Continue with GitHub**, select your repo, choose a clean project name, and click **Deploy**.
-* **Pages *(Alternative)*:** Choose **Pages → Import an existing Git repository** and deploy directly to `*.pages.dev`.
-
-### 3. Bind KV Database *(Required)* | اتصال دیتابیس KV
-1. Open **Storage & Databases → KV** and create a namespace (e.g. `pasarguard-kv`).
-2. Inside your Worker/Pages project go to **Settings → Bindings → Add → KV Namespace**:
-   * **Variable name:** `KV` *(must be exact uppercase)*
-   * **KV namespace:** select the namespace you created.
-
-### 4. Set Admin Credentials | تنظیم رمز عبور امن
-Under **Settings → Variables and Secrets**:
-* `ADMIN_USER` = your admin username *(default: `admin`)*
-* `ADMIN_PASS` = your strong password *(save as **Secret**)*
-* `SESSION_SECRET` *(optional)* = 48-char random secret for HMAC-SHA256 sessions
-
----
-
-<a id="scanner-proxy"></a>
-## 🌍 Workflow: Clean IP + Multi-Location Proxy | روش اتصال تضمینی
-
-1. **Login & Launch Wizard:** Open your panel URL — the **Quick Connect Wizard** opens automatically on first entry.
-2. **Scan or Add Clean IP:** Click **Auto Scan Clean IPs** (with VPN off) or paste your scanned IPs / pick a Clean Domain, then hit **Add to Config**.
-3. **Add Your Locations in Proxy Hub:** Open **Proxy Hub (`پروکسی و لوکیشن`)**, use the built-in **FOFA / Shodan / Censys** queries to grab fresh ProxyIPs or SOCKS5 relays for Germany, Netherlands, USA, Turkey, etc., add them, and run **Test All Ping**.
-4. **Assign Locations to Users:** When creating a user, check the countries/proxies you want — their subscription link immediately generates location-tagged, Clean-IP-accelerated configs!
+1. **Upload to GitHub:** Upload `_worker.js`, `wrangler.toml`, `package.json`, `README.md`, `.gitignore`, and `assets/` to the root of a **Private** repository.
+2. **Deploy on Cloudflare:** Go to **Workers & Pages → Create → Continue with GitHub**, select your repo, pick a project name, and click **Deploy** (Cloudflare automatically activates the `*/15 * * * *` Cron Trigger from `wrangler.toml` for the Channel Bot).
+3. **Bind KV Database *(Required)*:** In **Settings → Bindings → Add → KV Namespace**, set Variable name to exact uppercase `KV` and connect your namespace.
+4. **Set Credentials:** In **Settings → Variables and Secrets**, add `ADMIN_USER` (default `admin`) and `ADMIN_PASS` (as **Secret**).
 
 ---
 
 <a id="endpoints"></a>
-## 🔗 Subscription & API Endpoints | خروجی‌های اشتراک
+## 🔗 Subscription & API Endpoints | لینک‌های اشتراک
 
-| Endpoint | Output | Best For |
+| Endpoint | Output Format | Supported Clients |
 | :--- | :--- | :--- |
 | `/sub/<token>` | Smart Auto (Portal / Base64 / Clash) | Browsers, v2rayNG, v2rayN, Hiddify, Karing, Streisand |
-| `/sub/<token>/v2ray` | Base64 Subscription | v2rayNG, v2rayN, Shadowrocket, V2Box |
-| `/sub/<token>/clash` | Clash / Mihomo YAML | Clash Verge Rev, Clash Meta, Stash |
+| `/sub/<token>/v2ray` | Base64 VLESS + Trojan | v2rayNG, v2rayN, Shadowrocket, V2Box |
+| `/sub/<token>/clash` | Clash Meta YAML (+ Routing & Chain) | Clash Verge Rev, Mihomo, Stash |
+| `/sub/<token>/singbox` | Sing-box JSON (+ Routing & Chain) | Sing-box, Nekobox, Hiddify Next, Karing |
 | `/sub/<token>/fragment` | Xray Anti-DPI Fragment JSON | Strict DPI networks (v2rayNG / v2rayN / Hiddify) |
-| `/sub/<token>/singbox` | Sing-box Full Routing JSON | Sing-box, Nekobox, Hiddify Next, Karing |
-| `/sub/<token>/json` | JSON User Metadata | Telegram bots & billing automation |
-| `/health` | Live JSON Health Check | Uptime & deployment verification |
+| `/sub/<token>/warp` | AmneziaWG / WireGuard `.conf` | AmneziaWG, WireGuard, Hiddify |
+| `/sub/<token>/json` | User Stats & Metadata JSON | Automation & Bots |
+| `/health` | Worker Status JSON | Uptime Monitors |
 
 ---
 
 <div align="center">
 
-<img src="./assets/logo.svg" alt="PasarGuard Logo" width="58" />
+<img src="./assets/logo.svg" alt="PasarGuard Logo" width="56" />
 
 <br/>
 
 [![Join Channel](https://img.shields.io/badge/OFFICIAL%20CHANNEL-@tuunnel__net-0EA5E9?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/tuunnel_net)
 
-<sub>Built for speed, stealth, and full control • <b>PasarGuard Edge v4.2</b></sub>
+<sub><b>PasarGuard Edge v6 ULTRA</b> — External Proxy Auto-Detect · Dual Telegram Bots · Zero VPS</sub>
 
 </div>

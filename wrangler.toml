@@ -5,3 +5,7 @@ workers_dev = true
 [vars]
 ADMIN_USER = "admin"
 # Set ADMIN_PASS in Cloudflare Dashboard -> Settings -> Variables and Secrets (as Secret)
+
+[triggers]
+# Runs Channel Bot scheduled posts automatically every 15 minutes
+crons = ["*/15 * * * *"]
