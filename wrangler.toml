@@ -1,14 +1,7 @@
-name = "pasarguard-edge"
 main = "_worker.js"
 compatibility_date = "2025-12-01"
 workers_dev = true
 
-# Bind your KV namespace in Cloudflare Dashboard -> Settings -> Bindings
-# Variable name: KV
-# [[kv_namespaces]]
-# binding = "KV"
-# id = "YOUR_KV_NAMESPACE_ID"
-
 [vars]
 ADMIN_USER = "admin"
-# Set ADMIN_PASS via Cloudflare Dashboard -> Settings -> Variables and Secrets (Secret)
+# Set ADMIN_PASS in Cloudflare Dashboard -> Settings -> Variables and Secrets (as Secret)

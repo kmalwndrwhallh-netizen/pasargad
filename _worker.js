@@ -2846,7 +2846,7 @@ const QR = (() => {
     const q = 3, dim = n + q * 2;
     let rects = "";
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (grid[r][c] === 1) rects += "M" + (c + q) + "," + (r + q) + "h1v1h-1z";
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${dim} ${dim}" width="${sizePx}" height="${sizePx}" style="background:#ffffff;border-radius:14px;display:block;margin:0 auto"><rect width="${dim}" height="${dim}" fill="#ffffff"/><path d="${rects}" fill="#09090b"/></svg>`;
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + dim + ' ' + dim + '" width="' + sizePx + '" height="' + sizePx + '" style="background:#ffffff;border-radius:14px;display:block;margin:0 auto"><rect width="' + dim + '" height="' + dim + '" fill="#ffffff"/><path d="' + rects + '" fill="#09090b"/></svg>';
   }
   return { toSvg };
 })();
