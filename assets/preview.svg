@@ -1,32 +1,76 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" fill="none">
-  <rect width="1200" height="320" rx="20" fill="#0c0c0f" stroke="#27272a" stroke-width="2"/>
-  <rect x="36" y="42" width="320" height="236" rx="16" fill="#131318" stroke="#27272a" stroke-width="1.5"/>
-  <rect x="56" y="62" width="110" height="24" rx="6" fill="#2563eb" fill-opacity="0.2" stroke="#3b82f6" stroke-opacity="0.5"/>
-  <text x="111" y="78" text-anchor="middle" fill="#60a5fa" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="bold">1. CLIENT LAYER</text>
-  <text x="56" y="114" fill="#f4f4f5" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold">Multi-Client Ready</text>
-  <text x="56" y="142" fill="#a1a1aa" font-family="Arial, Helvetica, sans-serif" font-size="13">- v2rayNG / Hiddify / V2Box</text>
-  <text x="56" y="166" fill="#a1a1aa" font-family="Arial, Helvetica, sans-serif" font-size="13">- Streisand / Shadowrocket</text>
-  <text x="56" y="190" fill="#a1a1aa" font-family="Arial, Helvetica, sans-serif" font-size="13">- Clash Meta / Mihomo YAML</text>
-  <text x="56" y="214" fill="#a1a1aa" font-family="Arial, Helvetica, sans-serif" font-size="13">- Browser Sub Dashboard + QR</text>
-  <rect x="56" y="234" width="280" height="28" rx="7" fill="#18181f" stroke="#27272a"/><text x="196" y="252" text-anchor="middle" fill="#4ade80" font-family="Courier New, monospace" font-size="12">GET /sub/&lt;token&gt;</text>
-  <path d="M366 160 L430 160" stroke="#3b82f6" stroke-width="2.5" stroke-dasharray="5 4"/><polygon points="430,154 442,160 430,166" fill="#3b82f6"/>
-  <rect x="444" y="42" width="320" height="236" rx="16" fill="#131318" stroke="#f59e0b" stroke-opacity="0.45" stroke-width="1.5"/>
-  <rect x="464" y="62" width="136" height="24" rx="6" fill="#f59e0b" fill-opacity="0.18" stroke="#f59e0b" stroke-opacity="0.5"/>
-  <text x="532" y="78" text-anchor="middle" fill="#fbbf24" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="bold">2. EDGE RUNTIME</text>
-  <text x="464" y="114" fill="#f4f4f5" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold">_worker.js Engine</text>
-  <text x="464" y="142" fill="#a1a1aa" font-family="Arial, Helvetica, sans-serif" font-size="13">- 0-RTT Sec-WebSocket-Protocol</text>
-  <text x="464" y="166" fill="#a1a1aa" font-family="Arial, Helvetica, sans-serif" font-size="13">- Clean 0-User Initial State</text>
-  <text x="464" y="190" fill="#a1a1aa" font-family="Arial, Helvetica, sans-serif" font-size="13">- Live Traffic &amp; Quota Control</text>
-  <text x="464" y="214" fill="#a1a1aa" font-family="Arial, Helvetica, sans-serif" font-size="13">- KV &amp; D1 Auto-Persistence</text>
-  <rect x="464" y="234" width="280" height="28" rx="7" fill="#18181f" stroke="#27272a"/><text x="604" y="252" text-anchor="middle" fill="#fbbf24" font-family="Courier New, monospace" font-size="12">WSS /vless-ws?ed=2560</text>
-  <path d="M774 160 L838 160" stroke="#22c55e" stroke-width="2.5" stroke-dasharray="5 4"/><polygon points="838,154 850,160 838,166" fill="#22c55e"/>
-  <rect x="852" y="42" width="312" height="236" rx="16" fill="#131318" stroke="#27272a" stroke-width="1.5"/>
-  <rect x="872" y="62" width="132" height="24" rx="6" fill="#22c55e" fill-opacity="0.18" stroke="#22c55e" stroke-opacity="0.45"/>
-  <text x="938" y="78" text-anchor="middle" fill="#4ade80" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="bold">3. FAST EGRESS</text>
-  <text x="872" y="114" fill="#f4f4f5" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold">Direct + ProxyIP</text>
-  <text x="872" y="142" fill="#a1a1aa" font-family="Arial, Helvetica, sans-serif" font-size="13">- cloudflare:sockets TCP</text>
-  <text x="872" y="166" fill="#a1a1aa" font-family="Arial, Helvetica, sans-serif" font-size="13">- Ordered Stream Write Queue</text>
-  <text x="872" y="190" fill="#a1a1aa" font-family="Arial, Helvetica, sans-serif" font-size="13">- Multi-ProxyIP Auto-Fallback</text>
-  <text x="872" y="214" fill="#a1a1aa" font-family="Arial, Helvetica, sans-serif" font-size="13">- Anycast Clean IP Ready</text>
-  <rect x="872" y="234" width="272" height="28" rx="7" fill="#18181f" stroke="#27272a"/><text x="1008" y="252" text-anchor="middle" fill="#93c5fd" font-family="Courier New, monospace" font-size="12">t.me/tuunnel_net</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 340" width="1200" height="340" fill="none">
+  <defs>
+    <linearGradient id="bgArch" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#050712"/>
+      <stop offset="50%" stop-color="#090d1f"/>
+      <stop offset="100%" stop-color="#050712"/>
+    </linearGradient>
+    <linearGradient id="frameArch" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.5"/>
+      <stop offset="50%" stop-color="#f59e0b" stop-opacity="0.6"/>
+      <stop offset="100%" stop-color="#22c55e" stop-opacity="0.5"/>
+    </linearGradient>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#38bdf8" fill-opacity="0.12"/>
+    </pattern>
+    <filter id="neon" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="3" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <rect width="1200" height="340" rx="22" fill="url(#bgArch)"/>
+  <rect width="1200" height="340" rx="22" fill="url(#dots)"/>
+  <rect x="1.5" y="1.5" width="1197" height="337" rx="20.5" stroke="url(#frameArch)" stroke-width="1.8"/>
+
+  <g transform="translate(36 42)">
+    <rect width="324" height="256" rx="18" fill="#0c1224" fill-opacity="0.9" stroke="#38bdf8" stroke-opacity="0.4" stroke-width="1.5"/>
+    <rect x="20" y="20" width="132" height="26" rx="8" fill="#0ea5e9" fill-opacity="0.16" stroke="#38bdf8" stroke-opacity="0.5"/>
+    <text x="86" y="37" text-anchor="middle" fill="#7dd3fc" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="1">01 • CLIENT ORBIT</text>
+    <text x="20" y="76" fill="#f8fafc" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="800">Multi-Client Ready</text>
+    <text x="20" y="108" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="13.5">▸ v2rayNG / Hiddify / V2Box</text>
+    <text x="20" y="134" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="13.5">▸ Streisand / Shadowrocket</text>
+    <text x="20" y="160" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="13.5">▸ Clash Meta / Mihomo YAML</text>
+    <text x="20" y="186" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="13.5">▸ Interactive Sub Portal + QR</text>
+    <rect x="20" y="208" width="284" height="30" rx="8" fill="#070b17" stroke="#1e293b"/>
+    <text x="162" y="227" text-anchor="middle" fill="#38bdf8" font-family="Consolas, Courier New, monospace" font-size="12.5">GET /sub/&lt;token&gt;</text>
+  </g>
+
+  <path id="link1" d="M 362 170 L 434 170" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="6 5" stroke-opacity="0.7"/>
+  <polygon points="432,163 444,170 432,177" fill="#38bdf8"/>
+  <circle r="4.5" fill="#7dd3fc" filter="url(#neon)">
+    <animateMotion dur="1.6s" repeatCount="indefinite" path="M 362 170 L 434 170"/>
+  </circle>
+
+  <g transform="translate(444 42)">
+    <rect width="324" height="256" rx="18" fill="#121221" fill-opacity="0.95" stroke="#f59e0b" stroke-opacity="0.65" stroke-width="1.8"/>
+    <rect x="20" y="20" width="150" height="26" rx="8" fill="#f59e0b" fill-opacity="0.16" stroke="#fbbf24" stroke-opacity="0.55"/>
+    <text x="95" y="37" text-anchor="middle" fill="#fcd34d" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="1">02 • EDGE REACTOR</text>
+    <text x="20" y="76" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="800">_worker.js Core</text>
+    <text x="20" y="108" fill="#cbd5e1" font-family="Segoe UI, Arial, sans-serif" font-size="13.5">▸ VLESS &amp; Trojan 0-RTT Parser</text>
+    <text x="20" y="134" fill="#cbd5e1" font-family="Segoe UI, Arial, sans-serif" font-size="13.5">▸ HMAC-SHA256 + PBKDF2 Auth</text>
+    <text x="20" y="160" fill="#cbd5e1" font-family="Segoe UI, Arial, sans-serif" font-size="13.5">▸ Live Quota &amp; On-Hold Engine</text>
+    <text x="20" y="186" fill="#cbd5e1" font-family="Segoe UI, Arial, sans-serif" font-size="13.5">▸ Throttled KV &amp; D1 Persistence</text>
+    <rect x="20" y="208" width="284" height="30" rx="8" fill="#090913" stroke="#3f3f46"/>
+    <text x="162" y="227" text-anchor="middle" fill="#fbbf24" font-family="Consolas, Courier New, monospace" font-size="12.5">WSS /vless-ws?ed=2560</text>
+  </g>
+
+  <path id="link2" d="M 770 170 L 842 170" stroke="#22c55e" stroke-width="2.5" stroke-dasharray="6 5" stroke-opacity="0.7"/>
+  <polygon points="840,163 852,170 840,177" fill="#22c55e"/>
+  <circle r="4.5" fill="#4ade80" filter="url(#neon)">
+    <animateMotion dur="1.6s" begin="0.8s" repeatCount="indefinite" path="M 770 170 L 842 170"/>
+  </circle>
+
+  <g transform="translate(852 42)">
+    <rect width="312" height="256" rx="18" fill="#0b1716" fill-opacity="0.9" stroke="#22c55e" stroke-opacity="0.45" stroke-width="1.5"/>
+    <rect x="20" y="20" width="142" height="26" rx="8" fill="#22c55e" fill-opacity="0.16" stroke="#4ade80" stroke-opacity="0.5"/>
+    <text x="91" y="37" text-anchor="middle" fill="#4ade80" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="1">03 • WARP EGRESS</text>
+    <text x="20" y="76" fill="#f8fafc" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="800">Direct + ProxyIP</text>
+    <text x="20" y="108" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="13.5">▸ Native cloudflare:sockets TCP</text>
+    <text x="20" y="134" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="13.5">▸ Auto CF-Loopback Retry</text>
+    <text x="20" y="160" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="13.5">▸ Multi-ProxyIP Failover List</text>
+    <text x="20" y="186" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="13.5">▸ Anycast Clean IP Ready</text>
+    <rect x="20" y="208" width="272" height="30" rx="8" fill="#061010" stroke="#1e3a34"/>
+    <text x="156" y="227" text-anchor="middle" fill="#a78bfa" font-family="Consolas, Courier New, monospace" font-size="12.5">t.me/tuunnel_net</text>
+  </g>
 </svg>
